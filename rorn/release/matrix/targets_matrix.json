@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "rorn_version": "0.1.0",
+  "abi_version": 1,
+  "offline_only": true,
+  "targets": [
+    {
+      "id": "android-arm64-v8a",
+      "platform": "android",
+      "abi": "arm64-v8a",
+      "rust_triple": "aarch64-linux-android",
+      "artifact_name": "librorn_runtime.so",
+      "extensions": [".so"],
+      "page_alignment_bytes": 16384,
+      "strip_symbols": true,
+      "simd_tier": "neon"
+    },
+    {
+      "id": "android-armeabi-v7a",
+      "platform": "android",
+      "abi": "armeabi-v7a",
+      "rust_triple": "armv7-linux-androideabi",
+      "artifact_name": "librorn_runtime.so",
+      "extensions": [".so"],
+      "page_alignment_bytes": 4096,
+      "strip_symbols": true,
+      "simd_tier": "scalar"
+    },
+    {
+      "id": "android-x86",
+      "platform": "android",
+      "abi": "x86",
+      "rust_triple": "i686-linux-android",
+      "artifact_name": "librorn_runtime.so",
+      "extensions": [".so"],
+      "page_alignment_bytes": 4096,
+      "strip_symbols": true,
+      "simd_tier": "scalar"
+    },
+    {
+      "id": "android-x86_64",
+      "platform": "android",
+      "abi": "x86_64",
+      "rust_triple": "x86_64-linux-android",
+      "artifact_name": "librorn_runtime.so",
+      "extensions": [".so"],
+      "page_alignment_bytes": 16384,
+      "strip_symbols": true,
+      "simd_tier": "avx2"
+    },
+    {
+      "id": "linux-x86_64",
+      "platform": "desktop",
+      "os": "linux",
+      "arch": "x86_64",
+      "rust_triple": "x86_64-unknown-linux-gnu",
+      "artifact_name": "librorn_bridge.so",
+      "extensions": [".so", ".a", ""],
+      "page_alignment_bytes": 4096,
+      "strip_symbols": true,
+      "simd_tier": "avx2"
+    },
+    {
+      "id": "macos-aarch64",
+      "platform": "desktop",
+      "os": "macos",
+      "arch": "aarch64",
+      "rust_triple": "aarch64-apple-darwin",
+      "artifact_name": "librorn_bridge.dylib",
+      "extensions": [".dylib", ".a", ""],
+      "page_alignment_bytes": 16384,
+      "strip_symbols": true,
+      "simd_tier": "neon"
+    },
+    {
+      "id": "windows-x86_64",
+      "platform": "desktop",
+      "os": "windows",
+      "arch": "x86_64",
+      "rust_triple": "x86_64-pc-windows-msvc",
+      "artifact_name": "rorn_bridge.dll",
+      "extensions": [".dll", ".lib", ".exe"],
+      "page_alignment_bytes": 4096,
+      "strip_symbols": true,
+      "simd_tier": "avx2"
+    },
+    {
+      "id": "wasm32-unknown-unknown",
+      "platform": "web",
+      "os": "wasm",
+      "arch": "wasm32",
+      "rust_triple": "wasm32-unknown-unknown",
+      "artifact_name": "rorn_bridge.wasm",
+      "extensions": [".wasm"],
+      "page_alignment_bytes": 65536,
+      "strip_symbols": true,
+      "simd_tier": "scalar"
+    }
+  ]
+}

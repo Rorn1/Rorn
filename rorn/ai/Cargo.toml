@@ -1,0 +1,11 @@
+[package]
+name = "rorn_ai"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "rorn_ai"
+path = "growable_graph/src/lib.rs"
+
+[dependencies]
+rorn_runtime = { path = "../runtime" }

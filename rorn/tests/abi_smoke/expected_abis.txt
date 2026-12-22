@@ -1,0 +1,17 @@
+# Rorn Required Multi-ABI & Cross-Platform Targets (Phase 14)
+# Every entry must appear in release/matrix/targets_matrix.json.
+# Blank lines and '#' comments are ignored by run_abi_smoke.sh.
+
+# Universal Android ABIs
+arm64-v8a
+armeabi-v7a
+x86
+x86_64
+
+# Desktop targets
+x86_64-unknown-linux-gnu
+x86_64-pc-windows-msvc
+aarch64-apple-darwin
+
+# WebAssembly target
+wasm32-unknown-unknown

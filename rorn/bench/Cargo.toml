@@ -1,0 +1,13 @@
+[package]
+name = "rorn_bench"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "rorn_bench"
+path = "harness/src/lib.rs"
+
+[dependencies]
+rorn_compiler = { path = "../compiler" }
+rorn_runtime = { path = "../runtime" }
+rorn_ai = { path = "../ai" }

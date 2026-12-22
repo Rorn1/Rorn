@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "name": "Rorn",
+  "version": "1.0.0-rc1",
+  "tag": "v1.0.0-rc1",
+  "channel": "rc",
+  "abi_version": 1,
+  "ir_version": 1,
+  "shard_protocol_version": 1,
+  "offline_only": true,
+  "external_crate_deps": 0,
+  "phases_completed": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  "ci_workflow": ".github/workflows/rorn-ci.yml",
+  "build_runner": "scripts/build_phase.sh",
+  "required_docs": [
+    "README.md",
+    "PHASE0_FREEZE.md",
+    "spec/grammar.ebnf",
+    "spec/ir-format.md",
+    "docs/ARCHITECTURE.md",
+    "docs/QUICKSTART.md",
+    "release/RELEASE_CHECKLIST.md",
+    "release/verify/artifact_audit.md",
+    "release/rc1/SECURITY_AUDIT.md",
+    "release/rc1/CHANGELOG.md",
+    "release/rc1/rc1_manifest.json"
+  ],
+  "target_platforms": [
+    {
+      "id": "android-arm64-v8a",
+      "platform": "android",
+      "abi": "arm64-v8a",
+      "rust_triple": "aarch64-linux-android",
+      "page_alignment_bytes": 16384
+    },
+    {
+      "id": "android-armeabi-v7a",
+      "platform": "android",
+      "abi": "armeabi-v7a",
+      "rust_triple": "armv7-linux-androideabi",
+      "page_alignment_bytes": 4096
+    },
+    {
+      "id": "android-x86",
+      "platform": "android",
+      "abi": "x86",
+      "rust_triple": "i686-linux-android",
+      "page_alignment_bytes": 4096
+    },
+    {
+      "id": "android-x86_64",
+      "platform": "android",
+      "abi": "x86_64",
+      "rust_triple": "x86_64-linux-android",
+      "page_alignment_bytes": 16384
+    },
+    {
+      "id": "linux-x86_64",
+      "platform": "desktop",
+      "os": "linux",
+      "rust_triple": "x86_64-unknown-linux-gnu",
+      "page_alignment_bytes": 4096
+    },
+    {
+      "id": "macos-aarch64",
+      "platform": "desktop",
+      "os": "macos",
+      "rust_triple": "aarch64-apple-darwin",
+      "page_alignment_bytes": 16384
+    },
+    {
+      "id": "windows-x86_64",
+      "platform": "desktop",
+      "os": "windows",
+      "rust_triple": "x86_64-pc-windows-msvc",
+      "page_alignment_bytes": 4096
+    },
+    {
+      "id": "wasm32-unknown-unknown",
+      "platform": "web",
+      "os": "wasm",
+      "rust_triple": "wasm32-unknown-unknown",
+      "page_alignment_bytes": 65536
+    }
+  ]
+}

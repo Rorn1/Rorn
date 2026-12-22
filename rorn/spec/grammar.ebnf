@@ -1,0 +1,67 @@
+(* Rorn Phase 0/1 Frozen Formal Grammar (EBNF) *)
+(* Freeze Version: v0.1.0-freeze *)
+(* File extension: .ror *)
+
+program     = { stmt } , EOF ;
+
+stmt        = fn_decl
+            | var_decl
+            | return_stmt
+            | expr_stmt ;
+
+fn_decl     = "f" , ident , "(" , [ params ] , ")" , [ ":" , type ] , block ;
+
+params      = param , { "," , param } ;
+
+param       = ident , [ ":" , type ] ;
+
+var_decl    = "v" , ident , [ ":" , type ] , "=" , expr , ";" ;
+
+return_stmt = "r" , [ expr ] , ";" ;
+
+expr_stmt   = expr , ";" ;
+
+block       = "{" , { stmt } , "}" ;
+
+type        = "i"     (* signed 64-bit integer *)
+            | "f64"   (* 64-bit IEEE-754 floating-point *)
+            | "s"     (* UTF-8 string *)
+            | "b"     (* boolean *)
+            | "t" ;   (* tensor *)
+
+expr        = binary ;
+
+binary      = add_expr ;
+
+add_expr    = mul_expr , { ( "+" | "-" ) , mul_expr } ;
+
+mul_expr    = primary , { ( "*" | "/" ) , primary } ;
+
+primary     = int_lit
+            | str_lit
+            | call
+            | ident
+            | "-" , primary
+            | "(" , expr , ")" ;
+
+call        = ident , "(" , [ arg_list ] , ")" ;
+
+arg_list    = expr , { "," , expr } ;
+
+ident       = ( letter | "_" ) , { letter | digit | "_" } ;
+
+int_lit     = digit , { digit } ;
+
+str_lit     = '"' , { char_except_quote | escape_seq } , '"' ;
+
+escape_seq  = "\" , ( '"' | "\" | "n" | "r" | "t" ) ;
+
+letter      = "a" .. "z" | "A" .. "Z" ;
+
+digit       = "0" .. "9" ;
+
+(* Lexical notes:
+   - Keywords: f (fn), v (var), r (return)
+   - Whitespace (space, tab, CR, LF) is ignored between tokens.
+   - Single-line comments begin with // and run to the end of the line.
+*)

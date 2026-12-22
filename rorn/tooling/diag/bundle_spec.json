@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "telemetry_allowed": false,
+  "network_calls_allowed": false,
+  "env_reads_allowed": false,
+  "output_file": "dist/diag_summary.txt",
+  "included_artifacts": [
+    "release/ga/ga_manifest.json",
+    "tests/compat/abi_baseline_v1.txt",
+    "release/matrix/targets_matrix.json"
+  ],
+  "redaction_rules": [
+    "never_read_dotenv_or_credentials",
+    "strip_absolute_host_paths_use_repo_relative_only",
+    "omit_usernames_emails_hostnames_and_ip_addresses",
+    "exclude_environment_variable_values",
+    "never_transmit_over_network"
+  ]
+}

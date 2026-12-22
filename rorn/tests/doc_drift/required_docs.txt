@@ -1,0 +1,14 @@
+# Canonical Rorn docs and JSON schemas verified by check_doc_drift.sh (Phase 16)
+# Blank lines and '#' comments are ignored.
+README.md
+PHASE0_FREEZE.md
+docs/ARCHITECTURE.md
+docs/QUICKSTART.md
+docs/governance/doc_schema_policy.md
+spec/grammar.ebnf
+spec/abi.md
+spec/model-format.md
+spec/benchmarks-contract.md
+schemas/shard-manifest.schema.json
+schemas/rir-header.schema.json
+release/ga/ga_manifest.json

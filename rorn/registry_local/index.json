@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "registry": "rorn-local",
+  "mode": "offline-only",
+  "network_fetch_allowed": false,
+  "release_version": "1.0.0",
+  "checksum_policy": "sha256",
+  "modules": [
+    {
+      "name": "rorn_compiler",
+      "version": "1.0.0",
+      "stability": "ga",
+      "kind": "rust-crate",
+      "path": "compiler",
+      "manifest": "compiler/Cargo.toml",
+      "external_deps": 0,
+      "description": "Lexer, AST, parser, compact LEB128 .rir binary IR codec, and portable C11 emitter."
+    },
+    {
+      "name": "rorn_bridge",
+      "version": "1.0.0",
+      "stability": "ga",
+      "kind": "rust-crate",
+      "path": "bridge",
+      "manifest": "bridge/Cargo.toml",
+      "abi_version": 1,
+      "external_deps": 0,
+      "description": "Stable C-ABI v1 (rorn_abi.h), panic-contained shim, Wasm/WIT contract, and host bindings."
+    },
+    {
+      "name": "rorn_runtime",
+      "version": "1.0.0",
+      "stability": "ga",
+      "kind": "rust-crate",
+      "path": "runtime",
+      "manifest": "runtime/Cargo.toml",
+      "external_deps": 0,
+      "description": "Minimal arena allocator, safe fallback runtime, and Android multi-ABI JNI entry."
+    },
+    {
+      "name": "rorn_ai",
+      "version": "1.0.0",
+      "stability": "ga",
+      "kind": "rust-crate",
+      "path": "ai",
+      "manifest": "ai/Cargo.toml",
+      "shard_protocol_version": 1,
+      "external_deps": 0,
+      "description": "Appendable .rshard v1 reader with IEEE CRC-32, growable manifest, and quantization kernels."
+    },
+    {
+      "name": "stdlib",
+      "version": "1.0.0",
+      "stability": "ga",
+      "kind": "ror-library",
+      "path": "stdlib",
+      "manifest": "stdlib/README.md",
+      "external_deps": 0,
+      "description": "Core Rorn (.ror) library namespace covering io, net, tensor, and ffi modules."
+    }
+  ]
+}

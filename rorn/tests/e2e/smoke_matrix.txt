@@ -1,0 +1,11 @@
+# Rorn End-to-End Smoke Matrix
+# Format: <relative_ror_path> | <expected_contract>
+# Lines beginning with '#' and blank lines are ignored by run_e2e.sh.
+
+examples/hello.ror | rorc_check_and_emit_c_prints_Hello_Rorn
+examples/tiny_growable_ai.ror | rorc_check_growable_ai_example
+stdlib/io.ror | rorc_check_experimental_io_module
+stdlib/net.ror | rorc_check_experimental_net_module
+stdlib/tensor.ror | rorc_check_experimental_tensor_module
+stdlib/ffi.ror | rorc_check_stable_ffi_module
+selfhost/stage1_check.ror | rorc_check_and_deterministic_rir_magic_RORI

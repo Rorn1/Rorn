@@ -1,0 +1,6 @@
+{
+  "name": "Rorn Workbench",
+  "description": "Interactive dashboard for Rorn (.ror) compilation, specification browsing, target matrix inspection, and offline verification scripts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "Rorn",
+  "version": "1.0.0",
+  "tag": "v1.0.0",
+  "channel": "ga",
+  "rc_baseline": "1.0.0-rc1",
+  "abi_version": 1,
+  "ir_version": 1,
+  "shard_protocol_version": 1,
+  "offline_only": true,
+  "external_crate_deps": 0,
+  "checksum_policy": "sha256",
+  "phases_completed": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  "ci_workflow": ".github/workflows/rorn-ci.yml",
+  "build_runner": "scripts/build_phase.sh",
+  "local_registry": "registry_local/index.json",
+  "release_notes": "release/ga/NOTES.md",
+  "verifier": "release/ga/verify_ga.sh"
+}

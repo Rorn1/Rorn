@@ -1,0 +1,5 @@
+f main() {
+  v msg = "Hello Rorn";
+  print(msg);
+  r 0;
+}

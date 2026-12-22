@@ -1,0 +1,3 @@
+[workspace]
+members = ["compiler", "tooling/rorc", "bridge", "runtime", "ai", "bench"]
+resolver = "2"

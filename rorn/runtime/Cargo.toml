@@ -1,0 +1,12 @@
+[package]
+name = "rorn_runtime"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "rorn_runtime"
+path = "core/src/lib.rs"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+rorn_compiler = { path = "../compiler" }

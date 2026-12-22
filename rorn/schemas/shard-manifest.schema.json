@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rorn-lang.local/schemas/shard-manifest.schema.json",
+  "title": "Rorn Growable Model Shard Manifest",
+  "description": "Schema validating immutable manifest snapshots referencing append-only .rshard weight files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "model_id",
+    "sequence",
+    "total_params",
+    "alignment_bytes",
+    "quantization",
+    "shards"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Frozen manifest schema version."
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9._-]+$"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonic manifest revision number incremented on every shard append."
+    },
+    "parent_manifest_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 hex digest of the preceding manifest snapshot, or null for the genesis manifest."
+    },
+    "total_params": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Current cumulative parameter count across all referenced shards (not a hard ceiling)."
+    },
+    "alignment_bytes": {
+      "type": "integer",
+      "enum": [64, 4096, 16384, 65536],
+      "description": "Required mmap payload alignment boundary in bytes."
+    },
+    "quantization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default_dtype", "group_size"],
+      "properties": {
+        "default_dtype": {
+          "type": "string",
+          "enum": ["f32", "f16", "bf16", "int8", "q8_0", "q4_0", "q4_k", "q2_k", "nf4"]
+        },
+        "group_size": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0 for unquantized formats; positive block size for quantized tensors."
+        }
+      }
+    },
+    "shards": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "path",
+          "sequence",
+          "role",
+          "byte_len",
+          "param_count",
+          "dtype",
+          "sha256"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._-]+$"
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._/-]+\\.rshard$"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "role": {
+            "type": "string",
+            "enum": ["base", "layer", "expert", "adapter", "embedding", "head"]
+          },
+          "byte_len": {
+            "type": "integer",
+            "minimum": 16
+          },
+          "param_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dtype": {
+            "type": "string",
+            "enum": ["f32", "f16", "bf16", "int8", "q8_0", "q4_0", "q4_k", "q2_k", "nf4"]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

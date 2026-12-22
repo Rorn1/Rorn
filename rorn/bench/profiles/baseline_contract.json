@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "profile_name": "phase5-baseline-contract",
+  "status": "template-awaiting-local-run",
+  "disclosure": "Unmeasured runtime fields are null until captured on target hardware; never fabricate benchmark numbers.",
+  "required_metrics": {
+    "source_bytes": null,
+    "rir_bytes": null,
+    "c_bytes": null,
+    "peak_rss_kb": null,
+    "cold_start_ms": null,
+    "tokens_per_sec": null,
+    "perplexity_delta": null
+  },
+  "measurement_rules": {
+    "warmup_runs": 1,
+    "timed_runs": 5,
+    "report_stat": "median",
+    "strip_symbols": true,
+    "same_hardware_required": true,
+    "record_quant_and_kv_budget": true
+  },
+  "hardware_profile": {
+    "os": null,
+    "arch": null,
+    "cpu_model": null,
+    "cpu_cores": null,
+    "total_ram_mb": null,
+    "compiler_version": null,
+    "compiler_flags": null,
+    "quant_dtype": null,
+    "kv_cache_limit_mb": null
+  }
+}

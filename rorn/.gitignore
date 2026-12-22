@@ -1,0 +1,11 @@
+# Build outputs
+target/
+*.rir
+*.rlib
+out.c
+a.out
+
+# Editor & OS files
+.DS_Store
+*.swp
+*~

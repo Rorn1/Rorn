@@ -1,0 +1,14 @@
+// Rorn Stage-1 Bootstrap Seed: stage1_check.ror
+// Compiled by Stage-0 Rust `rorc` to verify deterministic .rir emission.
+// Uses only frozen Phase 0/1 syntax (f, v, r, print, int/str literals).
+
+f stage_id(): i {
+  r 1;
+}
+
+f main(): i {
+  v banner: s = "rorn-stage1-check:ok";
+  v stage: i = stage_id();
+  print(banner);
+  r stage - 1;
+}

@@ -1,0 +1,20 @@
+{
+  "model_name": "rorn-roundtrip-demo",
+  "total_params": 96,
+  "shards": [
+    {
+      "id": "shard_0001",
+      "file": "shard_0001.rshard",
+      "param_delta": 64,
+      "quant": "q8_0",
+      "bytes": 100
+    },
+    {
+      "id": "shard_0002",
+      "file": "shard_0002.rshard",
+      "param_delta": 32,
+      "quant": "q4_0",
+      "bytes": 46
+    }
+  ]
+}

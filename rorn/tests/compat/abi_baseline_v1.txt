@@ -1,0 +1,16 @@
+# Rorn v1.0.0 Frozen C-ABI v1 Baseline
+# Verified by tests/compat/check_lts_compat.sh against bridge/c_abi/rorn_abi.h
+# Blank lines and '#' comments are ignored.
+
+RORN_ABI_VERSION
+rorn_abi_version
+rorn_check_src
+rorn_compile_to_rir
+rorn_emit_c
+rorn_free_buf
+RORN_OK
+RORN_ERR_NULL
+RORN_ERR_LEX
+RORN_ERR_PARSE
+RORN_ERR_IO
+RORN_ERR_INTERNAL

@@ -1,0 +1,12 @@
+[package]
+name = "rorn_bridge"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "rorn_bridge"
+path = "c_abi/src/lib.rs"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+rorn_compiler = { path = "../compiler" }

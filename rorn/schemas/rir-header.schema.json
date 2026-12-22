@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rorn-lang.local/schemas/rir-header.schema.json",
+  "title": "Rorn Binary IR (.rir) Header Metadata",
+  "description": "Schema validating the decoded 8-byte .rir header and optional section summary metadata.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "magic",
+    "magic_bytes",
+    "version",
+    "flags",
+    "header_bytes"
+  ],
+  "properties": {
+    "magic": {
+      "type": "string",
+      "const": "RORI",
+      "description": "4-byte ASCII magic identifier."
+    },
+    "magic_bytes": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        { "type": "integer", "const": 82 },
+        { "type": "integer", "const": 79 },
+        { "type": "integer", "const": 82 },
+        { "type": "integer", "const": 73 }
+      ],
+      "items": false,
+      "description": "Exact magic bytes [0x52, 0x4F, 0x52, 0x49]."
+    },
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Little-endian u16 IR format version."
+    },
+    "flags": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535,
+      "description": "Little-endian u16 header flags (0 = default, 1 = stripped)."
+    },
+    "header_bytes": {
+      "type": "integer",
+      "const": 8,
+      "description": "Fixed header length in bytes."
+    },
+    "endianness": {
+      "type": "string",
+      "const": "little",
+      "description": "Fixed-width header integer byte order."
+    },
+    "varint_encoding": {
+      "type": "string",
+      "const": "uleb128",
+      "description": "Encoding used for symbol table counts/lengths and instruction operands."
+    },
+    "symbol_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Optional count of deduplicated UTF-8 entries in the symbol table."
+    },
+    "stream_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Optional length in bytes of the instruction stream."
+    }
+  }
+}

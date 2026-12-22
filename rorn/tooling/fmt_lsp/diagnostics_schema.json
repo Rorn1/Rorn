@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rorn-lang.local/schemas/diagnostics_schema.json",
+  "title": "Rorn Compiler Diagnostic",
+  "description": "Offline JSON Schema for structured Rorn lexer, parser, IR, ABI, and formatter diagnostics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "file",
+    "line",
+    "col",
+    "severity",
+    "code",
+    "message"
+  ],
+  "properties": {
+    "file": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Relative or workspace path of the .ror, .rir, or manifest file."
+    },
+    "line": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based starting line number matching compiler LexError/ParseError coordinates."
+    },
+    "col": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1-based starting column number counted in Unicode scalar values (char)."
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["error", "warning", "info", "hint"],
+      "description": "Diagnostic severity level."
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^RORN-[A-Z0-9-]+$",
+      "description": "Stable diagnostic identifier (e.g., RORN-LEX-001, RORN-PARSE-002, RORN-IR-001)."
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable explanation of the diagnostic without ANSI escape sequences."
+    },
+    "source": {
+      "type": "string",
+      "enum": ["lexer", "parser", "ir", "codegen_c", "fmt", "abi", "ai_shard"],
+      "description": "Optional subsystem that emitted the diagnostic."
+    },
+    "end_line": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Optional 1-based inclusive end line number."
+    },
+    "end_col": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Optional 1-based exclusive end column number."
+    },
+    "hint": {
+      "type": "string",
+      "description": "Optional actionable remediation suggestion."
+    }
+  }
+}

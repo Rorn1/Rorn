@@ -1,0 +1,9 @@
+# Approved Cargo manifests inside rorn/ (Phase 17)
+# Blank lines and '#' comments are ignored by check_hygiene.sh.
+Cargo.toml
+compiler/Cargo.toml
+tooling/rorc/Cargo.toml
+bridge/Cargo.toml
+runtime/Cargo.toml
+ai/Cargo.toml
+bench/Cargo.toml

@@ -1,0 +1,20 @@
+package rorn:core@0.1.0;
+
+interface compiler {
+  enum status {
+    ok,
+    err-null,
+    err-lex,
+    err-parse,
+    err-io,
+    err-internal,
+  }
+
+  check-src: func(src: string) -> status;
+  compile-to-rir: func(src: string, strip-debug: bool) -> result<list<u8>, status>;
+  emit-c: func(src: string) -> result<string, status>;
+}
+
+world rorn-bridge {
+  export compiler;
+}

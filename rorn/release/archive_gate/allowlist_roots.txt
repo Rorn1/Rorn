@@ -1,0 +1,20 @@
+# Permitted top-level entries in a clean rorn/ release bundle (Phase 15)
+# Blank lines and '#' comments are ignored by verify_archive_gate.sh.
+README.md
+.gitignore
+.github
+spec
+schemas
+compiler
+runtime
+bridge
+ai
+stdlib
+tooling
+examples
+tests
+release
+docs
+registry_local
+scripts
+Cargo.toml

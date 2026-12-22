@@ -1,0 +1,8 @@
+[package]
+name = "rorn_rir_decoder_tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"

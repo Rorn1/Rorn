@@ -1,0 +1,14 @@
+{
+  "source_target_kb_max": 2.0,
+  "baseline_source_kb": 5.0,
+  "ram_reduction_factor_min": 10,
+  "required_rir_magic": "RORI",
+  "required_shard_magic": "RSHD",
+  "android_abis": [
+    "arm64-v8a",
+    "armeabi-v7a",
+    "x86",
+    "x86_64"
+  ],
+  "offline_only": true
+}

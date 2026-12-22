@@ -186,6 +186,18 @@ fn invalid_rir_headers_and_symbol_tables_are_rejected() {
         );
     }
 
+    // Unsupported flags.
+    for bad_flags in [2u16, 99, u16::MAX] {
+        let mut buf = Vec::new();
+        buf.extend_from_slice(&MAGIC);
+        buf.extend_from_slice(&IR_VERSION.to_le_bytes());
+        buf.extend_from_slice(&bad_flags.to_le_bytes());
+        assert_eq!(
+            decode_header_and_symbols(&buf),
+            Err(IrError::UnsupportedFlags(bad_flags))
+        );
+    }
+
     // Huge symbol count must fail promptly with UnexpectedEof instead of allocating.
     let mut huge_count = Vec::new();
     huge_count.extend_from_slice(&MAGIC);

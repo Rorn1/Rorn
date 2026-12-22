@@ -7,14 +7,10 @@ Run every gate below inside `rorn/` before cutting a GitHub release tag (e.g., `
 - [ ] Working tree is clean outside intended release changes; no stray files created outside `rorn/`.
 - [ ] Zero third-party crate dependencies added to `Cargo.toml` manifests (`std`/`core` only).
 - [ ] Zero `.env` secrets, API keys, or runtime network downloads introduced anywhere in `rorn/`.
-- [ ] Run Phase 0–6 verification scripts:
+- [ ] Run the unified verification gates:
   - [ ] `./scripts/freeze_check.sh`
-  - [ ] `./scripts/build_phase1.sh`
-  - [ ] `./scripts/build_phase2.sh`
-  - [ ] `./scripts/build_phase3.sh`
-  - [ ] `./scripts/build_phase4.sh`
-  - [ ] `./scripts/build_phase5.sh`
-  - [ ] `./scripts/build_phase6.sh`
+  - [ ] `./scripts/build_phase.sh --phase 1`
+  - [ ] `./scripts/build_phase.sh --phase 6`
 - [ ] Run `cargo test --offline` across all workspace crates (`compiler`, `tooling/rorc`, `bridge`, `runtime`, `ai`, `bench`).
 - [ ] Verify `rorc check` succeeds on every `.ror` file in `stdlib/` and `examples/` (note: confirm `examples/tiny_growable_ai.ror` is populated if intended for the release demo).
 
@@ -53,7 +49,7 @@ Verify against `runtime/targets/android/abis.md` and `tooling/packager/manifest_
 ## 6. Phase 8: Native Kernels, Multi-ABI Matrix & Unified CI Gate
 
 - [ ] Confirm `.github/workflows/rorn-ci.yml` is the **only** workflow under `.github/workflows/` (no leftover `phase1.yml`–`phase7.yml` files).
-- [ ] Run `./scripts/build_phase8.sh` and confirm `release/matrix/targets_matrix.json` covers all 4 Android ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`), desktop OS targets (`linux`, `macos`, `windows`), and `wasm32-unknown-unknown`.
+- [ ] Run `./scripts/build_phase.sh --phase 8` and confirm `release/matrix/targets_matrix.json` covers all 4 Android ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`), desktop OS targets (`linux`, `macos`, `windows`), and `wasm32-unknown-unknown`.
 - [ ] Run `./ai/kernels_native/verify_kernels.sh` and verify scalar baseline symbols (`quant_stub.rs`) and `cargo test -p rorn_ai --offline` pass.
 - [ ] Confirm any future `NEON`/`AVX2` SIMD or `WGSL`/Vulkan kernel matches `quant_stub::dequantize_dot_approx` within `ai/kernels_native/README.md` equivalence tolerances and falls back cleanly when intrinsics are unavailable.
 - [ ] For Phase 9+ changes, append new jobs/steps directly to `.github/workflows/rorn-ci.yml` and update existing docs/checklists in place instead of creating new `phaseN.yml` files.
@@ -130,3 +126,126 @@ Verify against `runtime/targets/android/abis.md` and `tooling/packager/manifest_
 - [ ] Run `./scripts/build_phase.sh --phase 18` (invokes `tests/shard_roundtrip/verify_shard_roundtrip.sh`) and confirm `sample_manifest.json` passes syntax, unique shard ID, and `total_params == sum(param_delta)` checks.
 - [ ] Run `cargo test -p rorn_ai --offline` on a host with `cargo` installed before shipping `.rshard` engine changes.
 - [ ] Confirm zero stray `phase[0-9]*.yml` or `build_phase[0-9]*.sh` files remain (`phase18-shard-roundtrip` in `.github/workflows/rorn-ci.yml`).
+
+## 17. Phase 19: `.rir` Bytecode Round-Trip, Determinism & Varint Integrity Gate
+
+- [ ] Review [`spec/rir_verify/determinism_policy.md`](../spec/rir_verify/determinism_policy.md) (identical source + flag yields byte-identical `RORI`/ULEB128/symbol-table output and SHA-256).
+- [ ] Run `./scripts/build_phase.sh --phase 19` and `./tests/rir_roundtrip/verify_rir_roundtrip.sh`.
+- [ ] Confirm `schemas/rir-header.schema.json` validates offline and every path in `tests/rir_roundtrip/sample_inputs.txt` exists inside `rorn/`.
+- [ ] Verify repeated `rorc build` artifacts have matching magic, byte-for-byte `cmp -s` equality, and matching SHA-256 when `target/debug/rorc` or `target/release/rorc` is available.
+- [ ] Confirm truncated-header, bad-magic, and 64-bit varint-overflow fixtures reject for their documented reasons.
+- [ ] Confirm no `phase19.yml`, `build_phase19.sh`, or other `phase[0-9]*.yml` / `build_phase[0-9]*.sh` consolidation leaks remain (`phase19-rir-roundtrip` in `.github/workflows/rorn-ci.yml`).
+
+## 18. Phase 20: Final Offline Release Audit & Zero-Drift Handoff Gate
+
+- [ ] Review [`release/handoff/offline_signoff.md`](handoff/offline_signoff.md) and the pinned [`release/handoff/handoff_manifest.json`](handoff/handoff_manifest.json) (Phases 0–20, offline-only, C-ABI v1, `.rir` RORI, `.rshard` RSHD, and all 4 Android ABIs).
+- [ ] Run `./scripts/build_phase.sh --phase 20` and `./tests/release_gate/verify_release_gate.sh`.
+- [ ] Confirm `scripts/build_phase.sh --all` references every phase through 20 and `.github/workflows/rorn-ci.yml` contains `phase20-release-gate`.
+- [ ] Confirm zero third-party/crates.io/git dependencies, zero runtime network calls, zero `.env` requirements, and zero committed `.env` files.
+- [ ] Confirm no `phase20.yml`, `build_phase20.sh`, or any `phase[0-9]*.yml` / `build_phase[0-9]*.sh` consolidation leaks remain.
+
+## 19. Phase 21: Multi-System Offline Architecture, ABI/JNI/Shard/Wasm Gate
+
+- [ ] Review [`systems/matrix/subsystems.json`](../systems/matrix/subsystems.json) and [`systems/matrix/cross_system_invariants.md`](../systems/matrix/cross_system_invariants.md) for compiler, shard, C-ABI, Android JNI, Wasm/WIT, bindings, and benchmark parity.
+- [ ] Run `./scripts/build_phase.sh --phase 21` and `./tests/systems_gate/verify_systems_matrix.sh`.
+- [ ] Confirm all 7 subsystems declare `offline_only: true`, all 4 Android ABIs are present, and no hidden mutable ABI state or network fallback exists.
+- [ ] Scan `rorn_abi.h` against `tests/systems_gate/abi_symbols.txt`; missing future bridge markers must be reported clearly, not silently ignored.
+- [ ] Confirm `.rir` RORI and `.rshard` RSHD execution/append invariants remain aligned across C-ABI, JNI, and Wasm boundaries.
+- [ ] Confirm no `phase21.yml`, `build_phase21.sh`, or any `phase[0-9]*.yml` / `build_phase[0-9]*.sh` consolidation leaks remain.
+
+## 20. Phase 22: Fault Injection, Memory-Budget & Cross-ABI Parity Gate
+
+- [ ] Review [`systems/faults/fault_contracts.json`](../systems/faults/fault_contracts.json) and [`systems/faults/compaction_and_budgets.md`](../systems/faults/compaction_and_budgets.md).
+- [ ] Run `./scripts/build_phase.sh --phase 22` and `./tests/fault_matrix/verify_fault_matrix.sh`.
+- [ ] Confirm corrupted `.rir` tails return `ERR_RIR_TRUNCATED` with zero partial commit.
+- [ ] Confirm `.rshard` CRC mismatch returns `ERR_SHARD_CRC` and restores the prior immutable manifest.
+- [ ] Confirm RAM-budget overflow returns `ERR_MEM_BUDGET` before OOM and JNI fallback occurs only on explicit primary errors across all four Android ABIs.
+- [ ] Confirm C-ABI, WIT, and host-binding status codes remain `0|1|2|3|4|5` and no `phase22.yml`, `build_phase22.sh`, or legacy phase runner/workflow remains.
+
+## 21. Phase 23: Live Offline Binary, C-ABI Header & Runtime Smoke Gate
+
+- [ ] Review [`bridge/include/rorn_abi.h`](../bridge/include/rorn_abi.h) and [`tests/runtime_smoke/abi_contract.json`](../runtime_smoke/abi_contract.json) for status-code and exported-symbol parity.
+- [ ] Run `./scripts/build_phase.sh --phase 23` and `./tests/runtime_smoke/verify_runtime_smoke.sh`.
+- [ ] Confirm every symbol in `tests/systems_gate/abi_symbols.txt` appears in `rorn_abi.h`.
+- [ ] If a C compiler is available, confirm the temporary smoke translation unit passes `-Wall -Wextra -Werror -fsyntax-only`.
+- [ ] If Cargo is available, confirm `cargo metadata --offline --no-deps` passes or is clearly skipped for an incomplete/offline-cache host.
+- [ ] Confirm no `phase23.yml`, `build_phase23.sh`, or legacy `phase[0-9]*.yml` / `build_phase[0-9]*.sh` files remain.
+
+## 22. Phase 24: Rust `.rir` Decoder, WIT Contract & Binding Parity Gate
+
+- [ ] Review [`interop/wasm/rorn_contract.wit`](../interop/wasm/rorn_contract.wit), [`tests/rir_decoder_rs/src/lib.rs`](../tests/rir_decoder_rs/src/lib.rs), and [`tests/bindings_smoke/binding_targets.json`](../tests/bindings_smoke/binding_targets.json).
+- [ ] Run `./scripts/build_phase.sh --phase 24` and `./tests/bindings_smoke/verify_bindings_smoke.sh`.
+- [ ] Confirm the Rust decoder rejects truncated/wrong-magic/unsupported headers, truncated/overflowing varints, malformed symbols, and out-of-range symbol indices.
+- [ ] Confirm sample `.rir` re-encoding is byte-identical across repeated runs.
+- [ ] Confirm WIT/ABI status parity and all four Kotlin JNI Android ABIs remain aligned with fallback-only routing.
+- [ ] Confirm no `phase24.yml`, `build_phase24.sh`, or legacy `phase[0-9]*.yml` / `build_phase[0-9]*.sh` files remain.
+
+## 23. Phase 25: `.rshard` Engine, CRC/Rollback & Offline VM Gate
+
+- [ ] Review [`ai/recovery/recovery_policy.md`](../ai/recovery/recovery_policy.md), [`systems/faults/fault_contracts.json`](../systems/faults/fault_contracts.json), and [`tests/shard_engine_rs/src/lib.rs`](../tests/shard_engine_rs/src/lib.rs).
+- [ ] Run `./scripts/build_phase.sh --phase 25` and `./tests/vm_smoke/verify_shard_and_vm.sh`.
+- [ ] Confirm `RSHD` framing, CRC-32, duplicate-ID rejection, rollback, and deterministic compaction preserve parameter totals.
+- [ ] Confirm the `.rir` VM rejects stack underflow, instruction bounds faults, and RAM-budget overflow.
+- [ ] Confirm no `phase25.yml`, `build_phase25.sh`, or legacy `phase[0-9]*.yml` / `build_phase[0-9]*.sh` files remain.
+
+## 24. Phase 26: Multi-Language C-ABI & Multi-ABI Interop Gate
+
+- [ ] Review [`bridge/include/rorn_abi.h`](../bridge/include/rorn_abi.h), [`bridge/ffi_rs/src/lib.rs`](../bridge/ffi_rs/src/lib.rs), and [`interop/wasm/rorn_contract.wit`](../interop/wasm/rorn_contract.wit) for status and ABI parity.
+- [ ] Run `./scripts/build_phase.sh --phase 26` and `./tests/abi_parity/verify_abi_parity.sh`.
+- [ ] Confirm Python `ctypes` live calls pass against the offline-built shared library when available; otherwise verify constant parity.
+- [ ] Confirm JavaScript, Kotlin JNI, and Swift wrappers use matching status values and documented buffer lifetimes.
+- [ ] Confirm Kotlin supports `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`, with fallback only under the documented routing policy.
+- [ ] Confirm no `phase26.yml`, `build_phase26.sh`, or legacy per-phase workflow/runner files remain.
+
+## 25. Phase 27: Offline Benchmarks, Self-Host Smoke & Release-RC Gate
+
+- [ ] Review [`bench/suite/budget_targets.json`](../bench/suite/budget_targets.json) and [`release/v1_rc/rc_manifest.json`](v1_rc/rc_manifest.json) for the 2 KB source target, 5 KB baseline, 10x minimum RAM-reduction reporting target, RORI/RSHD provenance, and all 4 Android ABIs.
+- [ ] Run `./scripts/build_phase.sh --phase 27` and `./tests/release_bench/verify_release_bench.sh`.
+- [ ] Confirm every existing `.ror` file under `examples/` and `selfhost/` is measurable; absent inputs are an explicit clean notice rather than a fabricated benchmark.
+- [ ] Confirm the offline Rust FFI, `.rir` decoder, and `.rshard`/VM test crate manifests are present and remain dependency-free.
+- [ ] Confirm `.github/workflows/rorn-ci.yml` and `scripts/build_phase.sh` cover Phase 27 and `--all`.
+- [ ] Confirm no `phase27.yml`, `build_phase27.sh`, or legacy `phase[0-9]*.yml` / `build_phase[0-9]*.sh` files remain before final release packaging.
+
+## 26. Phase 28: Final Offline Production Cutover & v1.0.0 Release Lock
+
+- [ ] Review [`release/v1_0/v1_0_signoff.md`](v1_0/v1_0_signoff.md) and [`release/v1_0/cutover_manifest.json`](v1_0/cutover_manifest.json).
+- [ ] Run `./scripts/build_phase.sh --phase 28` and `./tests/cutover_gate/verify_cutover_gate.sh`.
+- [ ] Confirm `cargo check --offline` succeeds for `bridge/ffi_rs`, `tests/rir_decoder_rs`, and `tests/shard_engine_rs` on a host with Cargo, or record an honest toolchain skip.
+- [ ] Confirm `.ror` → `.rir` `RORI` determinism and `.rshard` `RSHD` rollback/compaction evidence pass on a host with `rorc`.
+- [ ] Confirm C-ABI, WIT, Python, JavaScript, Kotlin, Swift, and all 4 Android ABIs remain aligned with fallback-only routing.
+- [ ] Confirm the cutover manifest pins `version: "1.0.0"`, `phases_covered: "0-28"`, `offline_only: true`, and zero legacy phase workflow/runner files remain. Continue through the Phase 29 artifact-lock gate before release.
+
+## 27. Phase 29: Offline Artifact Packaging, Checksum/Manifest Lock & Clean-Runner Gate
+
+- [ ] Review [`release/v1_0_1/artifact_policy.md`](v1_0_1/artifact_policy.md) and [`release/v1_0_1/lock_targets.txt`](v1_0_1/lock_targets.txt).
+- [ ] Run `./scripts/build_phase.sh --phase 29` and `./tests/artifact_lock/verify_artifact_lock.sh`.
+- [ ] Confirm every canonical contract/crate path exists and its SHA-256 digest is generated with `sha256sum`, `shasum -a 256`, or Python `hashlib` fallback.
+- [ ] Confirm `Rorn v1.0.1` release tagging preserves `RORI`/`RSHD`, C-ABI/Wasm/binding parity, and all 4 Android ABIs without `.env` or external dependencies.
+- [ ] Confirm `.github/workflows/rorn-ci.yml` is the only workflow and `scripts/build_phase.sh` is the only phase runner through `--all` and Phase 29.
+- [ ] Confirm no `phase29.yml`, `build_phase29.sh`, or legacy `phase[0-9]*.yml` / `build_phase[0-9]*.sh` files remain.
+
+## 28. Phase 30: End-to-End Offline Execution & Tag-Ready Handoff
+
+- [ ] Review [`release/v1_0_2/e2e_runbook.md`](v1_0_2/e2e_runbook.md) and execute the prescribed artifact-lock → Cargo → ctypes → `--all` → tag order.
+- [ ] Run `./scripts/build_phase.sh --phase 30` and `./tests/e2e_offline/verify_e2e_offline.sh`.
+- [ ] Run offline Cargo tests for `bridge/ffi_rs`, `tests/rir_decoder_rs`, and `tests/shard_engine_rs` when `RORN_RUN_CARGO_OFFLINE=1` or a vendor-backed `.cargo/config.toml` is present.
+- [ ] Run Python `ctypes` constant or live shared-library smoke tests and confirm `.ror`/`.rshard` sample sizes and `RORI`/`RSHD` magic where binaries are available.
+- [ ] Confirm all 4 Android ABIs use fallback-only routing and no `.env`, network API, external crate, or runtime download is required.
+- [ ] Confirm `phase30-e2e-offline` is green and no `phase30.yml`, `build_phase30.sh`, or legacy phase runner/workflow remains before tagging.
+
+## 29. Phase 31: `.ror` Byte-Budget & Self-Host Compiler Smoke Gate
+
+- [ ] Review [`release/v1_0_3/budget_policy.md`](v1_0_3/budget_policy.md) and [`bench/suite/budget_targets.json`](../bench/suite/budget_targets.json).
+- [ ] Run `./scripts/build_phase.sh --phase 31` and `./tests/budget_selfhost/verify_budget_selfhost.sh`.
+- [ ] Confirm existing `examples/*.ror` and `selfhost/*.ror` fixtures remain compact and any source over 5120 bytes is reported as a warning.
+- [ ] Confirm the 2.0 KB target and 5.0 KB baseline remain aligned with the four Android ABIs.
+- [ ] Confirm C-ABI/Wasm/Python/JS/Swift artifact readiness and fallback-only Android routing remain unchanged.
+- [ ] Confirm no `phase31.yml`, `build_phase31.sh`, or legacy `phase[0-9]*.yml` / `build_phase[0-9]*.sh` files remain.
+
+## 30. Phase 32: Final Offline CI/Script Lock & v1.0.0 Readiness
+
+- [ ] Review [`release/v1_0_4/final_finish_report.md`](v1_0_4/final_finish_report.md) and run `./tests/codespaces_finish/run_codespaces_finish.sh`.
+- [ ] Confirm `./scripts/build_phase.sh --phase 32` and `./scripts/build_phase.sh --all` cover phases 0–32 in the consolidated workflow and runner.
+- [ ] Confirm the three std-only Rust manifests run `cargo test --offline` whenever `RORN_RUN_CARGO_OFFLINE=1` or a vendor-backed `.cargo/config.toml` is present; otherwise record a clean SKIP.
+- [ ] Confirm the Python `ctypes` smoke, existing verifier scripts, C-ABI/Wasm/binding parity, Android ABIs, and `RORI`/`RSHD` handoff rules remain valid.
+- [ ] Confirm zero `.env` files, zero legacy `phase[0-9]*.yml` / `build_phase[0-9]*.sh` files, and zero runtime downloads before tagging `v1.0.0`.

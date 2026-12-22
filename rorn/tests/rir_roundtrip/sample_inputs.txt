@@ -1,0 +1,3 @@
+examples/hello.ror
+examples/tiny_growable_ai.ror
+selfhost/stage1_check.ror

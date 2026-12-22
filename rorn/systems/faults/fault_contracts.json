@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "offline_only": true,
+  "faults": {
+    "rir_corrupt_tail": {
+      "description": "Truncated or corrupted tail of an emitted or received RORI frame",
+      "expected_code": "ERR_RIR_TRUNCATED",
+      "exit_status": "non-zero",
+      "commit_policy": "zero partial commit"
+    },
+    "shard_checksum_mismatch": {
+      "description": "RSHD payload CRC-32 mismatch during append or compaction",
+      "expected_code": "ERR_SHARD_CRC",
+      "rollback": "restore prior immutable manifest",
+      "commit_policy": "no partial shard publication"
+    },
+    "ram_budget_exceeded": {
+      "description": "Allocation request above the configured deterministic RAM ceiling",
+      "expected_code": "ERR_MEM_BUDGET",
+      "allocation_policy": "reject before OOM"
+    },
+    "jni_primary_fallback": {
+      "description": "Android JNI route switches to native scalar bridge only after explicit primary error",
+      "expected_code": "FALLBACK_NATIVE_BRIDGE",
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "fallback_policy": "explicit primary error only"
+    },
+    "wasm_abi_status_parity": {
+      "description": "Matching integer status codes across C-ABI, WIT, and host bindings",
+      "expected_code": "0|1|2|3|4|5",
+      "status_mapping": {
+        "ok": 0,
+        "null": 1,
+        "lex": 2,
+        "parse": 3,
+        "io": 4,
+        "internal": 5
+      }
+    }
+  }
+}

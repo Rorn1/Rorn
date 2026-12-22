@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "offline_only": true,
+  "abi_header": "bridge/include/rorn_abi.h",
+  "wit_contract": "interop/wasm/rorn_contract.wit",
+  "status_code_parity": {
+    "ok": 0,
+    "err-rir-truncated": 1,
+    "err-shard-crc": 2,
+    "err-mem-budget": 3,
+    "fallback-native-bridge": 4
+  },
+  "bindings": {
+    "python_ctypes": {
+      "surface": "bridge/bindings/python/rorn_ctypes.py",
+      "fallback": false,
+      "offline_only": true
+    },
+    "js_esm": {
+      "surface": "bridge/bindings/js/rorn_bridge.js",
+      "fallback": false,
+      "offline_only": true
+    },
+    "kotlin_jni": {
+      "surface": "bridge/bindings/kotlin/RornBridge.kt",
+      "fallback": true,
+      "fallback_policy": "explicit-primary-error-only",
+      "android_abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "offline_only": true
+    },
+    "swift_interop": {
+      "surface": "bridge/bindings/swift/RornBridge.swift",
+      "fallback": false,
+      "offline_only": true
+    }
+  }
+}

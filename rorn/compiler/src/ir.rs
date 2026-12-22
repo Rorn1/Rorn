@@ -28,6 +28,7 @@ pub struct IrHeader {
 pub enum IrError {
     InvalidMagic,
     UnsupportedVersion(u16),
+    UnsupportedFlags(u16),
     UnexpectedEof(&'static str),
     VarintOverflow,
     InvalidUtf8,
@@ -38,6 +39,7 @@ impl fmt::Display for IrError {
         match self {
             IrError::InvalidMagic => write!(f, "invalid .rir magic bytes (expected 'RORI')"),
             IrError::UnsupportedVersion(v) => write!(f, "unsupported .rir version: {}", v),
+            IrError::UnsupportedFlags(f) => write!(f, "unsupported .rir flags: {}", f),
             IrError::UnexpectedEof(ctx) => write!(f, "unexpected end of .rir stream: {}", ctx),
             IrError::VarintOverflow => write!(f, "varint overflows 64-bit unsigned integer"),
             IrError::InvalidUtf8 => write!(f, "symbol table entry contains invalid UTF-8"),
@@ -284,6 +286,9 @@ pub fn decode_header_and_symbols(bytes: &[u8]) -> Result<(IrHeader, SymbolTable,
         return Err(IrError::UnsupportedVersion(version));
     }
     let flags = u16::from_le_bytes([bytes[6], bytes[7]]);
+    if flags != FLAG_DEFAULT && flags != FLAG_STRIPPED {
+        return Err(IrError::UnsupportedFlags(flags));
+    }
 
     let mut offset = 8;
     let count = decode_varint(bytes, &mut offset)?;

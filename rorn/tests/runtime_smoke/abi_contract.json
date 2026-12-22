@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "offline_only": true,
+  "header": "bridge/include/rorn_abi.h",
+  "abi_version": 1,
+  "status_codes": {
+    "RORN_OK": 0,
+    "RORN_ERR_RIR_TRUNCATED": 1,
+    "RORN_ERR_SHARD_CRC": 2,
+    "RORN_ERR_MEM_BUDGET": 3,
+    "RORN_FALLBACK_NATIVE_BRIDGE": 4
+  },
+  "fault_expectations": {
+    "rir_corrupt_tail": "ERR_RIR_TRUNCATED",
+    "shard_checksum_mismatch": "ERR_SHARD_CRC",
+    "ram_budget_exceeded": "ERR_MEM_BUDGET",
+    "jni_primary_fallback": "FALLBACK_NATIVE_BRIDGE"
+  },
+  "required_exported_symbols": [
+    "rorn_abi_version",
+    "rorn_rir_verify",
+    "rorn_shard_append_check",
+    "rorn_free_buffer"
+  ],
+  "wasm_wit_parity": true,
+  "android_abis": [
+    "arm64-v8a",
+    "armeabi-v7a",
+    "x86",
+    "x86_64"
+  ]
+}

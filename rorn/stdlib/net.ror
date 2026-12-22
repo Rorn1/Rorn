@@ -1,0 +1,10 @@
+// Rorn offline network module.
+// Network services are intentionally unavailable in the offline runtime.
+
+f net_status(): i {
+  r 0;
+}
+
+f net_offline(): b {
+  r true;
+}

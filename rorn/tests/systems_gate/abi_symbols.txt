@@ -1,0 +1,4 @@
+rorn_abi_version
+rorn_rir_verify
+rorn_shard_append_check
+rorn_free_buffer

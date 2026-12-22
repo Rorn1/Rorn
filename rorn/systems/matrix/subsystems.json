@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "offline_only": true,
+  "subsystems": {
+    "compiler_ir": {
+      "description": ".ror source compilation to compact .rir binary IR",
+      "formats": [".ror", ".rir"],
+      "magic": "RORI",
+      "invariants": [
+        "LEB128 varint encoding",
+        "deduplicated ordered symbol table",
+        "byte-for-byte deterministic output"
+      ],
+      "offline_only": true
+    },
+    "shard_engine": {
+      "description": "Append-only .rshard growth with atomic manifest updates",
+      "formats": [".rshard", "manifest.json"],
+      "magic": "RSHD",
+      "invariants": [
+        "immutable shard deltas",
+        "CRC-32 and bounds validation",
+        "atomic append and rollback guard"
+      ],
+      "offline_only": true
+    },
+    "c_abi_bridge": {
+      "description": "Stable C-ABI v1 export and zero-copy buffer lifetime contract",
+      "header": "bridge/c_abi/rorn_abi.h",
+      "abi_version": 1,
+      "invariants": [
+        "deterministic status codes",
+        "caller/owner lifetime discipline",
+        "rorn_free_buf-compatible buffer release"
+      ],
+      "offline_only": true
+    },
+    "android_jni_multi_abi": {
+      "description": "Android JNI runtime packaging across supported CPU ABIs",
+      "fallback": "cpu-target scalar or runtime-supported fallback",
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a",
+        "x86",
+        "x86_64"
+      ],
+      "invariants": [
+        "same ABI status semantics",
+        "hardware-independent fallback behavior",
+        "offline local NDK/toolchain use"
+      ],
+      "offline_only": true
+    },
+    "wasm_wit_runtime": {
+      "description": "Sandboxed WIT host/guest boundary for deterministic offline execution",
+      "contract": "bridge/wasm_wit/rorn.wit",
+      "invariants": [
+        "explicit status result mapping",
+        "no network or secret access",
+        "deterministic bytes and result values"
+      ],
+      "offline_only": true
+    },
+    "python_js_swift_bindings": {
+      "description": "Aligned Python ctypes, JavaScript ESM, and Swift interop surfaces",
+      "bindings": [
+        "bridge/bindings/python/rorn_ctypes.py",
+        "bridge/bindings/js/rorn_bridge.js",
+        "bridge/bindings/kotlin/RornBridge.kt",
+        "bridge/bindings/swift/RornBridge.swift"
+      ],
+      "invariants": [
+        "same C-ABI status values",
+        "same buffer ownership rules",
+        "no hidden network or telemetry behavior"
+      ],
+      "offline_only": true
+    },
+    "bench_telemetry_local": {
+      "description": "Offline benchmark and local-only resource/throughput measurement",
+      "targets": [
+        "1-2 KB source-size target",
+        "low-RAM runtime footprint",
+        "token throughput"
+      ],
+      "invariants": [
+        "no telemetry",
+        "no external analytics",
+        "reported values only from measured runs"
+      ],
+      "offline_only": true
+    }
+  }
+}

@@ -1,0 +1,10 @@
+// Rorn offline I/O module.
+// Standard output is exposed through the frozen print builtin.
+
+f io_status(): i {
+  r 0;
+}
+
+f io_ok(): b {
+  r true;
+}

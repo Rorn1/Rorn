@@ -1,0 +1,13 @@
+// Tiny growable-AI offline self-host demo.
+// Appending a shard must add capacity without rewriting base weights.
+
+f shard_delta(): i {
+  r 1;
+}
+
+f main(): i {
+  v before: i = 1;
+  v after: i = before + shard_delta();
+  print("rorn-tiny-growable-ai");
+  r after - 2;
+}

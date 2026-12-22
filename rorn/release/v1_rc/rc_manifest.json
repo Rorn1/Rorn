@@ -1,0 +1,12 @@
+{
+  "language": "Rorn",
+  "extension": ".ror",
+  "ir_extension": ".rir",
+  "shard_extension": ".rshard",
+  "phases_covered": "0-27",
+  "ci_workflow": ".github/workflows/rorn-ci.yml",
+  "build_script": "scripts/build_phase.sh",
+  "bridge_header": "bridge/include/rorn_abi.h",
+  "wit_contract": "interop/wasm/rorn_contract.wit",
+  "offline_only": true
+}

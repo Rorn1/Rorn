@@ -15,7 +15,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify Phases 0-18 structure, JSON schemas, and .ror sources
+      - name: Verify Phases 0-32 structure, JSON schemas, and .ror sources
         run: |
           if [ -d rorn ]; then cd rorn; fi
           chmod +x scripts/freeze_check.sh \
@@ -26,6 +26,14 @@ jobs:
                    ai/loop/verify_growth.sh \
                    ai/kernels_native/verify_kernels.sh \
                    release/package_release.sh \
+                   tests/rir_roundtrip/verify_rir_roundtrip.sh \
+                   tests/release_gate/verify_release_gate.sh \
+                   tests/systems_gate/verify_systems_matrix.sh \
+                   tests/fault_matrix/verify_fault_matrix.sh \
+                   tests/runtime_smoke/verify_runtime_smoke.sh \
+                   tests/bindings_smoke/verify_bindings_smoke.sh \
+                   tests/vm_smoke/verify_shard_and_vm.sh \
+                   tests/abi_parity/verify_abi_parity.sh \
                    tooling/packager/manifest_check.sh \
                    bench/scripts/run_benchmarks.sh
 
@@ -141,6 +149,50 @@ jobs:
             "ai/recovery/recovery_policy.md"
             "tests/shard_roundtrip/sample_manifest.json"
             "tests/shard_roundtrip/verify_shard_roundtrip.sh"
+            # Phase 19: .rir round-trip, determinism & varint integrity
+            "spec/rir_verify/determinism_policy.md"
+            "tests/rir_roundtrip/sample_inputs.txt"
+            "tests/rir_roundtrip/verify_rir_roundtrip.sh"
+            "tests/rir_roundtrip/fixtures/truncated_header.bin.b64"
+            "tests/rir_roundtrip/fixtures/bad_magic.bin.b64"
+            "tests/rir_roundtrip/fixtures/varint_overflow.bin.b64"
+            # Phase 20: Final offline release audit & handoff
+            "release/handoff/offline_signoff.md"
+            "release/handoff/handoff_manifest.json"
+            "tests/release_gate/verify_release_gate.sh"
+            # Phase 21: Multi-system ABI/JNI/shard/Wasm matrix
+            "systems/matrix/subsystems.json"
+            "systems/matrix/cross_system_invariants.md"
+            "tests/systems_gate/abi_symbols.txt"
+            "tests/systems_gate/verify_systems_matrix.sh"
+            # Phase 22: Fault injection, memory-budget & cross-ABI parity
+            "systems/faults/fault_contracts.json"
+            "systems/faults/compaction_and_budgets.md"
+            "tests/fault_matrix/verify_fault_matrix.sh"
+            # Phase 23: Live binary build, C-ABI header & runtime smoke
+            "bridge/include/rorn_abi.h"
+            "tests/runtime_smoke/abi_contract.json"
+            "tests/runtime_smoke/verify_runtime_smoke.sh"
+            # Phase 24: Rust .rir decoder, WIT contract & binding smoke
+            "interop/wasm/rorn_contract.wit"
+            "tests/bindings_smoke/binding_targets.json"
+            "tests/bindings_smoke/verify_bindings_smoke.sh"
+            "tests/rir_decoder_rs/Cargo.toml"
+            "tests/rir_decoder_rs/src/lib.rs"
+            # Phase 25: .rshard engine, CRC/rollback & offline VM
+            "tests/shard_engine_rs/Cargo.toml"
+            "tests/shard_engine_rs/src/lib.rs"
+            "tests/vm_smoke/verify_shard_and_vm.sh"
+            # Phase 26: All-in-one C-ABI Rust bridge & multi-language parity
+            "bridge/ffi_rs/Cargo.toml"
+            "bridge/ffi_rs/src/lib.rs"
+            "interop/python/rorn_ctypes.py"
+            "interop/js/rorn_contract.mjs"
+            "interop/android/RornBridge.kt"
+            "interop/swift/RornBridge.swift"
+            "tests/abi_parity/verify_abi_parity.sh"
+            "bridge/include/rorn_abi.h"
+            "interop/wasm/rorn_contract.wit"
           )
 
           for file in "${REQUIRED_FILES[@]}"; do
@@ -149,7 +201,7 @@ jobs:
               exit 1
             fi
           done
-          echo "OK: Verified ${#REQUIRED_FILES[@]} core files across Phases 0-18."
+          echo "OK: Verified ${#REQUIRED_FILES[@]} core files across Phases 0-32."
 
           if command -v python3 >/dev/null 2>&1; then
             for json_file in \
@@ -229,10 +281,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Run unified Phases 1-18 build and release gate
+      - name: Run unified Phases 1-32 build and release gate
         run: |
           if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/e2e/run_e2e.sh ai/kernels_native/verify_kernels.sh release/package_release.sh release/ga/verify_ga.sh tests/compat/check_lts_compat.sh tooling/diag/collect_offline_diag.sh tests/abi_smoke/run_abi_smoke.sh tests/archive_diff/verify_archive_gate.sh tests/doc_drift/check_doc_drift.sh tests/hygiene/check_hygiene.sh tests/shard_roundtrip/verify_shard_roundtrip.sh
+          chmod +x scripts/build_phase.sh tests/e2e/run_e2e.sh ai/kernels_native/verify_kernels.sh release/package_release.sh release/ga/verify_ga.sh tests/compat/check_lts_compat.sh tooling/diag/collect_offline_diag.sh tests/abi_smoke/run_abi_smoke.sh tests/archive_diff/verify_archive_gate.sh tests/doc_drift/check_doc_drift.sh tests/hygiene/check_hygiene.sh tests/shard_roundtrip/verify_shard_roundtrip.sh tests/rir_roundtrip/verify_rir_roundtrip.sh tests/release_gate/verify_release_gate.sh tests/systems_gate/verify_systems_matrix.sh tests/fault_matrix/verify_fault_matrix.sh tests/runtime_smoke/verify_runtime_smoke.sh tests/bindings_smoke/verify_bindings_smoke.sh tests/vm_smoke/verify_shard_and_vm.sh tests/abi_parity/verify_abi_parity.sh tests/release_bench/verify_release_bench.sh tests/cutover_gate/verify_cutover_gate.sh tests/artifact_lock/verify_artifact_lock.sh tests/e2e_offline/verify_e2e_offline.sh tests/budget_selfhost/verify_budget_selfhost.sh tests/codespaces_finish/run_codespaces_finish.sh
           ./scripts/build_phase.sh --all
           ./tests/e2e/run_e2e.sh
 
@@ -440,4 +492,213 @@ jobs:
           ./scripts/build_phase.sh --phase 18
           echo "OK: Phase 18 shard-manifest round-trip gate passed."
 
+  phase19-rir-roundtrip:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase18-shard-roundtrip]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 19 `.rir` round-trip, determinism, and varint integrity
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/rir_roundtrip/verify_rir_roundtrip.sh
+          ./scripts/build_phase.sh --phase 19
+          echo "OK: Phase 19 `.rir` determinism and round-trip gate passed."
+
+  phase20-release-gate:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase19-rir-roundtrip]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 20 final offline release and handoff gate
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/release_gate/verify_release_gate.sh
+          ./scripts/build_phase.sh --phase 20
+          echo "OK: Phase 20 final offline release and handoff gate passed."
+
+  phase21-systems-matrix:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase20-release-gate]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 21 multi-system architecture matrix
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/systems_gate/verify_systems_matrix.sh
+          ./scripts/build_phase.sh --phase 21
+          echo "OK: Phase 21 multi-system offline architecture gate passed."
+
+  phase22-fault-matrix:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase21-systems-matrix]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 22 fault, memory-budget, and cross-ABI parity
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/fault_matrix/verify_fault_matrix.sh
+          ./scripts/build_phase.sh --phase 22
+          echo "OK: Phase 22 fault-injection and compaction gate passed."
+
+  phase23-runtime-smoke:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase22-fault-matrix]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 23 live offline build and C-ABI runtime smoke
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/runtime_smoke/verify_runtime_smoke.sh
+          ./scripts/build_phase.sh --phase 23
+          echo "OK: Phase 23 live offline binary and runtime smoke gate passed."
+
+  phase24-decoder-bindings:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase23-runtime-smoke]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 24 `.rir` Rust decoder and binding parity
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/bindings_smoke/verify_bindings_smoke.sh
+          ./scripts/build_phase.sh --phase 24
+          echo "OK: Phase 24 Rust decoder and binding parity gate passed."
+
+  phase25-shard-vm-gate:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase24-decoder-bindings]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 25 `.rshard` engine and offline VM smoke
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/vm_smoke/verify_shard_and_vm.sh
+          ./scripts/build_phase.sh --phase 25
+          echo "OK: Phase 25 `.rshard` engine and VM smoke gate passed."
+
+  phase26-abi-parity:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase25-shard-vm-gate]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 26 C-ABI Rust and multi-language parity
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/abi_parity/verify_abi_parity.sh
+          ./scripts/build_phase.sh --phase 26
+          echo "OK: Phase 26 C-ABI and multi-language parity gate passed."
+
+  phase27-release-bench:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase26-abi-parity]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 27 benchmarks, self-host inputs, and release RC
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/release_bench/verify_release_bench.sh
+          ./scripts/build_phase.sh --phase 27
+          echo "OK: Phase 27 offline benchmark and release-RC gate passed."
+
+  phase28-cutover-gate:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase27-release-bench]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 28 v1.0 offline production cutover
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/cutover_gate/verify_cutover_gate.sh
+          ./scripts/build_phase.sh --phase 28
+          echo "OK: Phase 28 v1.0.0 offline production cutover gate passed."
+
+  phase29-artifact-lock:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase28-cutover-gate]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 29 artifact checksum and manifest lock
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/artifact_lock/verify_artifact_lock.sh
+          ./scripts/build_phase.sh --phase 29
+          echo "OK: Phase 29 offline artifact-lock and clean --all gate passed."
+
+  phase30-e2e-offline:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase29-artifact-lock]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 30 live offline execution and tag readiness
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/e2e_offline/verify_e2e_offline.sh
+          ./scripts/build_phase.sh --phase 30
+          echo "OK: Phase 30 end-to-end offline execution and tag-readiness gate passed."
+
+  phase31-budget-selfhost:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase30-e2e-offline]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 31 `.ror` byte budget and self-host fixtures
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/budget_selfhost/verify_budget_selfhost.sh
+          ./scripts/build_phase.sh --phase 31
+          echo "OK: Phase 31 `.ror` byte-budget and self-host gate passed."
+
+  phase32-codespaces-finish:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase31-budget-selfhost]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 32 consolidated offline finish
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/codespaces_finish/run_codespaces_finish.sh
+          ./scripts/build_phase.sh --phase 32
+          echo "OK: Phase 32 final offline finish and CI consolidation gate passed."
 

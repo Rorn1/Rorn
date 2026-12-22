@@ -1,0 +1,10 @@
+// Rorn offline foreign-function module.
+// External bridge calls use the frozen C-ABI status contract.
+
+f ffi_status(): i {
+  r 0;
+}
+
+f ffi_available(): b {
+  r true;
+}

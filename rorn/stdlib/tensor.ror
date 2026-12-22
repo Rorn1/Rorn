@@ -1,0 +1,10 @@
+// Rorn tensor module frozen for the stdlib smoke gate.
+// The growable runtime owns tensor storage and checks its own memory budget.
+
+f tensor_status(): i {
+  r 0;
+}
+
+f tensor_empty(): b {
+  r true;
+}

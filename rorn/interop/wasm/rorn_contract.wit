@@ -1,0 +1,19 @@
+package rorn:runtime@1.0.0;
+
+interface rorn-status {
+  enum status-code {
+    ok,
+    err-rir-truncated,
+    err-shard-crc,
+    err-mem-budget,
+    fallback-native-bridge,
+  }
+
+  abi-version: func() -> u32;
+  verify-rir: func(bytes: list<u8>) -> status-code;
+  check-shard-append: func(bytes: list<u8>) -> status-code;
+}
+
+world rorn-runtime-contract {
+  export rorn-status;
+}

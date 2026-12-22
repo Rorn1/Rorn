@@ -21,7 +21,7 @@ f main() {
 - `compiler/` (`rorn_compiler`) — `lexer`, `ast`, `parser`, `ir` (LEB128 varints, slot-indexed locals, deduplicated symbol table), `codegen_c`
 - `tooling/rorc/` (`rorc`) — CLI binary depending only on `rorn_compiler`
 - `spec/` — frozen `grammar.ebnf` and `.rir` binary format spec (`ir-format.md`)
-- `scripts/build_phase1.sh` — offline verification and end-to-end build script
+- `scripts/build_phase.sh` — unified offline verification and end-to-end build runner
 
 ## CLI Usage
 
@@ -46,8 +46,8 @@ Requires only a local Rust toolchain (`cargo` / `rustc`, 2021 edition). No inter
 ```bash
 cd rorn
 cargo test --offline -- --nocapture
-chmod +x scripts/build_phase1.sh
-./scripts/build_phase1.sh
+chmod +x scripts/build_phase.sh
+./scripts/build_phase.sh --phase 1
 ```
 
 ## Phase 8 & Consolidated CI
@@ -59,25 +59,25 @@ Phase 8 adds tiered native kernel specs (`ai/kernels_native/`), a declarative mu
 - **Local Phase 8 gate:**
 
 ```bash
-chmod +x scripts/build_phase8.sh ai/kernels_native/verify_kernels.sh
-./scripts/build_phase8.sh
+chmod +x scripts/build_phase.sh ai/kernels_native/verify_kernels.sh
+./scripts/build_phase.sh --phase 8
 ```
 
 ## Phase 9 & Unified Build Script
 
-All per-phase runners (`build_phase1.sh`–`build_phase8.sh`) are consolidated into **one** unified script: `scripts/build_phase.sh`.
+All per-phase runners are consolidated into **one** unified script: `scripts/build_phase.sh`.
 
 ```bash
 chmod +x scripts/build_phase.sh tests/e2e/run_e2e.sh
 
-# List all supported phases (1..18)
+# List all supported phases (1..32)
 ./scripts/build_phase.sh --list
 
 # Run all phases + offline workspace tests (default)
 ./scripts/build_phase.sh --all
 
 # Run a single phase or static checks only
-./scripts/build_phase.sh --phase 18
+./scripts/build_phase.sh --phase 20
 ./scripts/build_phase.sh --all --check-only
 
 # Run E2E smoke matrix verification directly
@@ -171,3 +171,251 @@ Phase 18 defines atomic `.rshard` / `manifest.json` commit and rollback guarante
 - **Round-Trip Fixture:** [`tests/shard_roundtrip/sample_manifest.json`](tests/shard_roundtrip/sample_manifest.json)
 - **Verification Script:** [`tests/shard_roundtrip/verify_shard_roundtrip.sh`](tests/shard_roundtrip/verify_shard_roundtrip.sh) (`./scripts/build_phase.sh --phase 18`)
 - **CI Gate:** `phase18-shard-roundtrip` in `.github/workflows/rorn-ci.yml`
+
+## Phase 19 — `.rir` Bytecode Round-Trip, Determinism & Varint Integrity
+
+Phase 19 verifies byte-for-byte `.rir` determinism, canonical ULEB128 varints,
+deduplicated symbol ordering, `RORI` header validation, and rejection of
+malformed/truncated binary fixtures inside the unified runner and CI workflow
+(no `phase19.yml` or `build_phase19.sh`).
+
+- **Determinism Policy:** [`spec/rir_verify/determinism_policy.md`](spec/rir_verify/determinism_policy.md)
+- **Sample Inputs:** [`tests/rir_roundtrip/sample_inputs.txt`](tests/rir_roundtrip/sample_inputs.txt)
+- **Negative Fixtures:** [`tests/rir_roundtrip/fixtures/`](tests/rir_roundtrip/fixtures/)
+- **Round-Trip Verifier:** [`tests/rir_roundtrip/verify_rir_roundtrip.sh`](tests/rir_roundtrip/verify_rir_roundtrip.sh)
+- **CI Gate:** `phase19-rir-roundtrip` in `.github/workflows/rorn-ci.yml`
+
+## Phase 20 — Final Offline Release Audit & Zero-Drift Handoff
+
+Phase 20 provides the final milestone-readiness record and validates the
+consolidated Phase 0–20 release surface, offline-only manifests, pinned
+handoff metadata, Android ABI coverage, and `.rir` / `.rshard` handoff policy.
+
+- **Offline Sign-Off:** [`release/handoff/offline_signoff.md`](release/handoff/offline_signoff.md)
+- **Handoff Manifest:** [`release/handoff/handoff_manifest.json`](release/handoff/handoff_manifest.json)
+- **Release Gate:** [`tests/release_gate/verify_release_gate.sh`](tests/release_gate/verify_release_gate.sh)
+- **CI Gate:** `phase20-release-gate` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/release_gate/verify_release_gate.sh
+./scripts/build_phase.sh --phase 20
+./tests/release_gate/verify_release_gate.sh
+```
+
+## Phase 21 — Multi-System Offline Architecture Matrix
+
+Phase 21 unifies compiler/`.rir`, `.rshard`, C-ABI, Android JNI, Wasm/WIT,
+binding, and benchmark/telemetry subsystems under one deterministic offline
+matrix and end-to-end verification gate (no `phase21.yml` or
+`build_phase21.sh`).
+
+- **Subsystem Matrix:** [`systems/matrix/subsystems.json`](systems/matrix/subsystems.json)
+- **Cross-System Invariants:** [`systems/matrix/cross_system_invariants.md`](systems/matrix/cross_system_invariants.md)
+- **ABI Marker List:** [`tests/systems_gate/abi_symbols.txt`](tests/systems_gate/abi_symbols.txt)
+- **Systems Gate:** [`tests/systems_gate/verify_systems_matrix.sh`](tests/systems_gate/verify_systems_matrix.sh)
+- **CI Gate:** `phase21-systems-matrix` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/systems_gate/verify_systems_matrix.sh
+./scripts/build_phase.sh --phase 21
+./tests/systems_gate/verify_systems_matrix.sh
+```
+
+## Phase 22 — Fault Injection, Memory Budgets & Cross-ABI Parity
+
+Phase 22 verifies fault injection for corrupted `.rir` tails, `.rshard` CRC
+rollback, deterministic RAM-budget rejection, JNI fallback routing, and
+C-ABI/Wasm/binding status parity across one consolidated offline gate.
+
+- **Fault Contracts:** [`systems/faults/fault_contracts.json`](systems/faults/fault_contracts.json)
+- **Compaction & Budget Policy:** [`systems/faults/compaction_and_budgets.md`](systems/faults/compaction_and_budgets.md)
+- **Fault Matrix:** [`tests/fault_matrix/verify_fault_matrix.sh`](tests/fault_matrix/verify_fault_matrix.sh)
+- **CI Gate:** `phase22-fault-matrix` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/fault_matrix/verify_fault_matrix.sh
+./scripts/build_phase.sh --phase 22
+./tests/fault_matrix/verify_fault_matrix.sh
+```
+
+## Phase 23 — Live Offline Binary, C-ABI & Runtime Smoke
+
+Phase 23 executes the live offline runtime checks: C-ABI header symbol linting,
+portable C header syntax, local Cargo metadata, WIT/status parity, and Android
+multi-ABI smoke contract validation (no `phase23.yml` or `build_phase23.sh`).
+
+- **Portable C-ABI Header:** [`bridge/include/rorn_abi.h`](bridge/include/rorn_abi.h)
+- **Runtime ABI Contract:** [`tests/runtime_smoke/abi_contract.json`](tests/runtime_smoke/abi_contract.json)
+- **Runtime Smoke Gate:** [`tests/runtime_smoke/verify_runtime_smoke.sh`](tests/runtime_smoke/verify_runtime_smoke.sh)
+- **CI Gate:** `phase23-runtime-smoke` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/runtime_smoke/verify_runtime_smoke.sh
+./scripts/build_phase.sh --phase 23
+./tests/runtime_smoke/verify_runtime_smoke.sh
+```
+
+## Phase 24 — Rust `.rir` Decoder, WIT Contract & Binding Smoke
+
+Phase 24 provides a std-only Rust `.rir` decoder test crate, WIT/C-ABI status
+parity, and Python/JavaScript/Kotlin/Swift binding manifests for offline smoke
+verification (no `phase24.yml` or `build_phase24.sh`).
+
+- **WIT Contract:** [`interop/wasm/rorn_contract.wit`](interop/wasm/rorn_contract.wit)
+- **Rust Decoder Crate:** [`tests/rir_decoder_rs/Cargo.toml`](tests/rir_decoder_rs/Cargo.toml)
+- **Decoder Tests:** [`tests/rir_decoder_rs/src/lib.rs`](tests/rir_decoder_rs/src/lib.rs)
+- **Binding Targets:** [`tests/bindings_smoke/binding_targets.json`](tests/bindings_smoke/binding_targets.json)
+- **Binding Smoke Gate:** [`tests/bindings_smoke/verify_bindings_smoke.sh`](tests/bindings_smoke/verify_bindings_smoke.sh)
+- **CI Gate:** `phase24-decoder-bindings` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/bindings_smoke/verify_bindings_smoke.sh
+./scripts/build_phase.sh --phase 24
+./tests/bindings_smoke/verify_bindings_smoke.sh
+```
+
+## Phase 25 — Rust `.rshard` Engine, CRC/Rollback & Offline VM
+
+Phase 25 provides a std-only `.rshard` framing/ledger/compaction test engine
+and minimal `.rir` push/add/halt VM with RAM-budget and bounds checks.
+
+- **Shard Engine Crate:** [`tests/shard_engine_rs/Cargo.toml`](tests/shard_engine_rs/Cargo.toml)
+- **Shard Engine & VM:** [`tests/shard_engine_rs/src/lib.rs`](tests/shard_engine_rs/src/lib.rs)
+- **Shard/VM Gate:** [`tests/vm_smoke/verify_shard_and_vm.sh`](tests/vm_smoke/verify_shard_and_vm.sh)
+- **CI Gate:** `phase25-shard-vm-gate` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/vm_smoke/verify_shard_and_vm.sh
+./scripts/build_phase.sh --phase 25
+./tests/vm_smoke/verify_shard_and_vm.sh
+```
+
+## Phase 26 — C-ABI Rust Bridge & Multi-Language Interop Parity
+
+Phase 26 supplies a dependency-free Rust FFI bridge plus Python `ctypes`,
+JavaScript ESM, Kotlin JNI, and Swift wrappers with aligned status codes,
+buffer ownership, and Android ABI contracts.
+
+- **Rust FFI Bridge:** [`bridge/ffi_rs/Cargo.toml`](bridge/ffi_rs/Cargo.toml)
+- **C-ABI Header:** [`bridge/include/rorn_abi.h`](bridge/include/rorn_abi.h)
+- **Wasm/WIT Contract:** [`interop/wasm/rorn_contract.wit`](interop/wasm/rorn_contract.wit)
+- **Interop Wrappers:** [`interop/python/rorn_ctypes.py`](interop/python/rorn_ctypes.py), [`interop/js/rorn_contract.mjs`](interop/js/rorn_contract.mjs), [`interop/android/RornBridge.kt`](interop/android/RornBridge.kt), [`interop/swift/RornBridge.swift`](interop/swift/RornBridge.swift)
+- **ABI Parity Gate:** [`tests/abi_parity/verify_abi_parity.sh`](tests/abi_parity/verify_abi_parity.sh)
+- **CI Gate:** `phase26-abi-parity` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/abi_parity/verify_abi_parity.sh
+./scripts/build_phase.sh --phase 26
+./tests/abi_parity/verify_abi_parity.sh
+```
+
+```bash
+chmod +x tests/rir_roundtrip/verify_rir_roundtrip.sh
+./scripts/build_phase.sh --phase 19
+./tests/rir_roundtrip/verify_rir_roundtrip.sh
+```
+
+## Phase 27 — Offline Benchmarks, Self-Host Smoke & Release-RC Gate
+
+Phase 27 establishes the final offline benchmark and release-candidate
+consolidation surface. It pins source-compaction and RAM-reduction targets,
+records RORI/RSHD provenance and the 4 Android ABIs, summarizes existing
+`.ror` source sizes, and verifies the three std-only Rust test crates.
+
+- **Benchmark Targets:** [`bench/suite/budget_targets.json`](bench/suite/budget_targets.json)
+- **RC Manifest:** [`release/v1_rc/rc_manifest.json`](release/v1_rc/rc_manifest.json)
+- **Release-Bench Gate:** [`tests/release_bench/verify_release_bench.sh`](tests/release_bench/verify_release_bench.sh)
+- **CI Gate:** `phase27-release-bench` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/release_bench/verify_release_bench.sh
+./scripts/build_phase.sh --phase 27
+./tests/release_bench/verify_release_bench.sh
+```
+
+## Phase 28 — Final Offline Production Cutover & v1.0 Release Lock
+
+Phase 28 verifies the final v1.0.0 cutover surface: the release manifest and
+sign-off, offline Cargo checks across the FFI, `.rir` decoder, and `.rshard`
+VM crates, live `RORI` compilation when `rorc` exists, ABI/WIT and Android
+handoff prerequisites, and consolidated CI/script hygiene.
+
+- **Cutover Sign-Off:** [`release/v1_0/v1_0_signoff.md`](release/v1_0/v1_0_signoff.md)
+- **Cutover Manifest:** [`release/v1_0/cutover_manifest.json`](release/v1_0/cutover_manifest.json)
+- **Cutover Gate:** [`tests/cutover_gate/verify_cutover_gate.sh`](tests/cutover_gate/verify_cutover_gate.sh)
+- **CI Gate:** `phase28-cutover-gate` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/cutover_gate/verify_cutover_gate.sh
+./scripts/build_phase.sh --phase 28
+./tests/cutover_gate/verify_cutover_gate.sh
+```
+
+## Phase 29 — Offline Artifact Packaging & Manifest Lock
+
+Phase 29 locks critical Rorn v1.0.1 release contract and crate files to
+deterministic SHA-256 digests, verifies clean `--all` dispatch through Phase 29,
+and rejects legacy phase runners/workflows and committed `.env` files.
+
+- **Artifact Policy:** [`release/v1_0_1/artifact_policy.md`](release/v1_0_1/artifact_policy.md)
+- **Canonical Lock Targets:** [`release/v1_0_1/lock_targets.txt`](release/v1_0_1/lock_targets.txt)
+- **Artifact-Lock Gate:** [`tests/artifact_lock/verify_artifact_lock.sh`](tests/artifact_lock/verify_artifact_lock.sh)
+- **CI Gate:** `phase29-artifact-lock` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/artifact_lock/verify_artifact_lock.sh
+./scripts/build_phase.sh --phase 29
+./tests/artifact_lock/verify_artifact_lock.sh
+```
+
+## Phase 30 — End-to-End Offline Execution & Tag-Ready Handoff
+
+Phase 30 defines and verifies the final offline execution handoff: artifact
+lock, optional local-cache Cargo tests, Python `ctypes` smoke checks, `.ror`
+sample-size/magic reporting, consolidated `--all` dispatch, Android fallback
+rules, and zero-network/tag readiness.
+
+- **E2E Runbook:** [`release/v1_0_2/e2e_runbook.md`](release/v1_0_2/e2e_runbook.md)
+- **E2E Offline Gate:** [`tests/e2e_offline/verify_e2e_offline.sh`](tests/e2e_offline/verify_e2e_offline.sh)
+- **CI Gate:** `phase30-e2e-offline` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/e2e_offline/verify_e2e_offline.sh
+./scripts/build_phase.sh --phase 30
+./tests/e2e_offline/verify_e2e_offline.sh
+```
+
+## Phase 31 — `.ror` Byte-Budget & Self-Host Compiler Smoke
+
+Phase 31 audits compact Rorn source fixtures against the 1–2 KB target and
+5 KB baseline, verifies example/self-host presence and cross-platform artifact
+readiness, and keeps Android fallback-only and `RORI`/`RSHD` invariants intact.
+
+- **Budget Policy:** [`release/v1_0_3/budget_policy.md`](release/v1_0_3/budget_policy.md)
+- **Budget & Self-Host Gate:** [`tests/budget_selfhost/verify_budget_selfhost.sh`](tests/budget_selfhost/verify_budget_selfhost.sh)
+- **CI Gate:** `phase31-budget-selfhost` in `.github/workflows/rorn-ci.yml`
+
+```bash
+chmod +x tests/budget_selfhost/verify_budget_selfhost.sh
+./scripts/build_phase.sh --phase 31
+./tests/budget_selfhost/verify_budget_selfhost.sh
+```
+
+## Phase 32 — Final Offline Finish & v1.0.0 Readiness
+
+Phase 32 locks the consolidated Codespaces-ready offline release surface:
+phase 32 dispatch, one workflow, one runner, existing verifier execution,
+optional std-only Cargo test execution, Python `ctypes` smoke checks, and
+zero-stray-file/zero-`.env` verification.
+
+- **Final Finish Report:** [`release/v1_0_4/final_finish_report.md`](release/v1_0_4/final_finish_report.md)
+- **Codespaces Finish Gate:** [`tests/codespaces_finish/run_codespaces_finish.sh`](tests/codespaces_finish/run_codespaces_finish.sh)
+- **CI Gate:** `phase32-codespaces-finish` in `.github/workflows/rorn-ci.yml`
+
+```bash
+cd rorn
+chmod +x scripts/build_phase.sh tests/codespaces_finish/run_codespaces_finish.sh
+./scripts/build_phase.sh --phase 32
+./tests/codespaces_finish/run_codespaces_finish.sh
+./scripts/build_phase.sh --all
+```

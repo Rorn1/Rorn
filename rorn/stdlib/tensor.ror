@@ -1,5 +1,4 @@
-// Rorn tensor module frozen for the stdlib smoke gate.
-// The growable runtime owns tensor storage and checks its own memory budget.
+// Tensor and RSHD operations are implemented by rorn_ai::tensor.
 
 f tensor_status(): i {
   r 0;
@@ -7,4 +6,8 @@ f tensor_status(): i {
 
 f tensor_empty(): b {
   r true;
+}
+
+f tensor_index_in_bounds(size: i, index: i): b {
+  r size >= 0 && index >= 0 && index < size;
 }

@@ -1,10 +1,18 @@
-// Rorn offline network module.
-// Network services are intentionally unavailable in the offline runtime.
+// Optional socket access is implemented by rorn_runtime::stdlib::net.
+// Connections are explicit, loopback-only, and require non-zero timeouts.
 
 f net_status(): i {
   r 0;
 }
 
 f net_offline(): b {
+  r true;
+}
+
+f net_loopback_only(): b {
+  r true;
+}
+
+f net_requires_timeout(): b {
   r true;
 }

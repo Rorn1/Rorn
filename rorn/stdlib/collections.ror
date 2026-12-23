@@ -1,0 +1,12 @@
+// Runtime implementations are provided by rorn_runtime::stdlib::collections.
+pub struct Vec<T> { length: i64 }
+pub struct HashMap<K, V> { length: i64 }
+pub struct HashSet<T> { length: i64 }
+
+pub f collections_api_version(): i64 {
+  r 37;
+}
+
+pub f collections_capacity_is_valid(capacity: i64): bool {
+  r capacity >= 0;
+}

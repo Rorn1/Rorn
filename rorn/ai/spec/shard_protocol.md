@@ -25,6 +25,7 @@ Loaders MUST reject any shard where:
 - `version != 1`
 - `quant_tag` is not in `{1, 2, 3}`
 - `28 + payload_len` overflows `usize` or exceeds file length
+- `28 + payload_len` does not equal the complete file length (trailing bytes are rejected)
 - `flags & 0x01 != 0` and computed CRC-32 differs from `header.crc32`
 
 ---

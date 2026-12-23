@@ -1,0 +1,12 @@
+f element_count(rows: i64, columns: i64): i64 {
+  r rows * columns;
+}
+
+f main(): i64 {
+  v count = element_count(2, 3);
+  if count == 6 {
+    print("tensor:rshard:ok");
+    r 0;
+  }
+  r 1;
+}

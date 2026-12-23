@@ -1,5 +1,6 @@
 // Rorn offline foreign-function module.
-// External bridge calls use the frozen C-ABI status contract.
+// External bridge calls use the frozen C-ABI v1 status contract; Phase 37
+// adds no ABI symbols or ownership changes.
 
 f ffi_status(): i {
   r 0;

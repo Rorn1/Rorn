@@ -139,6 +139,18 @@ Run the offline gate with:
 
 The consolidated `tests/borrowck/verify_borrowck.sh` checks positive and negative ownership/concurrency cases and runs offline compiler and runtime tests. Phase 36 is part of `--all` and the existing CI workflow; no phase-specific runner or workflow is added.
 
+## Phase 37 — Standard Library Expansion & Tensor/Shard Ops
+
+Phase 37 adds offline Rust runtime APIs for collections, UTF-8 strings, normalized paths and atomic file writes, deterministic JSON, monotonic time, and explicit-timeout loopback networking. Tensor helpers validate shape/stride bounds and read/write CRC-checked F32 and Q8_0 `.rshard` data. The `.ror` modules document compiler-supported contracts; host functionality is implemented in the std-backed Rust runtime.
+
+Run the consolidated offline gate with:
+
+```bash
+./scripts/build_phase.sh --phase 37
+```
+
+The gate checks `.ror` fixtures and runs offline compiler, runtime, and AI tests. Phase 37 is included in `--all` and the existing CI workflows; no phase-specific script or workflow is added.
+
 ## Phase 10 — Release Candidate `v1.0.0-rc1`
 
 Rorn `v1.0.0-rc1` consolidates documentation, security hardening checks, and release-candidate verification inside the existing unified runner and CI workflow (no `phase10.yml` or `build_phase10.sh`).

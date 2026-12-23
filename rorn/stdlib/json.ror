@@ -1,0 +1,13 @@
+// Deterministic parsing and serialization are implemented by rorn_runtime::stdlib::json.
+pub enum JsonValue {
+  Null,
+  Bool(bool),
+  Number(str),
+  String(str),
+  Array(bytes),
+  Object(bytes)
+}
+
+pub f json_api_version(): i64 {
+  r 37;
+}

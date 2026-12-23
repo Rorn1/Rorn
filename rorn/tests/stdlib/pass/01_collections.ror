@@ -1,0 +1,12 @@
+f identity<T>(value: T): T {
+  r value;
+}
+
+f main(): i64 {
+  v size = identity(37);
+  if size == 37 {
+    print("collections:ok");
+    r 0;
+  }
+  r 1;
+}

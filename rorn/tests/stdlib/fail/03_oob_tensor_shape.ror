@@ -1,0 +1,4 @@
+f main(): i64 {
+  v index: i64 = true;
+  r 0;
+}

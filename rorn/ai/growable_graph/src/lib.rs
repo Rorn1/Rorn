@@ -1,5 +1,6 @@
 pub mod manifest;
 pub mod registry;
+pub mod tensor;
 
 #[path = "../../mmap_loader/src/lib.rs"]
 pub mod mmap_loader;

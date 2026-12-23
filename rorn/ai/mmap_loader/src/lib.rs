@@ -32,5 +32,12 @@ mod tests {
         let last = corrupted.len() - 1;
         corrupted[last] ^= 0xFF;
         assert!(verify_shard_bytes(&corrupted).is_err());
+
+        let mut trailing = bytes;
+        trailing.push(0);
+        assert_eq!(
+            verify_shard_bytes(&trailing),
+            Err("unexpected trailing bytes after .rshard payload")
+        );
     }
 }

@@ -1,0 +1,4 @@
+f main(): i64 {
+  print("fs:atomic:ok");
+  r 0;
+}

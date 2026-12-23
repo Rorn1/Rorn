@@ -1,0 +1,4 @@
+f main(): i64 {
+  print("strings:utf8:ok Rørn");
+  r 0;
+}

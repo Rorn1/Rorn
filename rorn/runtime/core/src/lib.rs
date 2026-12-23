@@ -1,6 +1,7 @@
 pub mod arena;
 pub mod channel;
 pub mod fallback;
+pub mod stdlib;
 
 #[cfg(target_os = "android")]
 #[path = "../../targets/android/jni_entry.rs"]

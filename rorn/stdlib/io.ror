@@ -1,10 +1,14 @@
-// Rorn offline I/O module.
-// Standard output is exposed through the frozen print builtin.
+// File and byte operations are implemented by rorn_runtime::stdlib::fs.
+// Standard output remains available through the existing print builtin.
 
 f io_status(): i {
   r 0;
 }
 
 f io_ok(): b {
+  r true;
+}
+
+f io_offline_only(): b {
   r true;
 }

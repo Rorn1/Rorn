@@ -279,3 +279,11 @@ Verify against `runtime/targets/android/abis.md` and `tooling/packager/manifest_
 - [ ] Verify deterministic reverse-declaration cleanup plans, arena scope rewind after normal return and unwind, bounded channel FIFO/full/close behavior, and task join/panic reporting.
 - [ ] Run `cargo test --offline -p rorn_compiler -p rorn_runtime` with no third-party dependencies, runtime downloads, `.env`, or C-ABI changes.
 - [ ] Confirm Phase 36 follows Phase 35 in the single `scripts/build_phase.sh` runner and consolidated `.github/workflows/rorn-ci.yml`; no `phase36.yml` or `build_phase36.sh` is added.
+
+## 35. Phase 37: Standard Library Expansion & Tensor/Shard Ops
+
+- [ ] Run `./scripts/build_phase.sh --phase 37`; verify all standard-library and tensor/shard fixture gates pass offline.
+- [ ] Verify collection snapshots, UTF-8 slicing/validation, normalized paths, atomic writes, deterministic JSON, monotonic deadlines, and explicit-timeout loopback networking through runtime tests.
+- [ ] Verify `.rshard` CRC and exact-length validation, F32/Q8_0 read/write, and shape/stride/index bounds checks; malformed input must fail cleanly.
+- [ ] Run `cargo test --offline -p rorn_compiler -p rorn_runtime -p rorn_ai` with no third-party dependencies, runtime downloads, `.env`, or C-ABI changes.
+- [ ] Confirm Phase 37 follows Phase 36 in the unified `scripts/build_phase.sh` and existing `rorn-ci.yml`; no phase-specific workflow or runner is added.

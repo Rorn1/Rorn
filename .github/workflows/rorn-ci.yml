@@ -88,6 +88,11 @@ jobs:
           ROOT="${{ steps.root.outputs.dir }}"
           bash "$ROOT/scripts/build_phase.sh" --phase 36
 
+      - name: Verify Phase 37 standard library and tensor/shard operations
+        run: |
+          ROOT="${{ steps.root.outputs.dir }}"
+          bash "$ROOT/scripts/build_phase.sh" --phase 37
+
       - name: Offline Rust check (skip gracefully if toolchain/cache unavailable)
         run: |
           ROOT="${{ steps.root.outputs.dir }}"

@@ -1,0 +1,8 @@
+// Host file operations are implemented by rorn_runtime::stdlib::fs.
+pub f fs_api_version(): i64 {
+  r 37;
+}
+
+pub f fs_atomic_replace_supported(): bool {
+  r true;
+}

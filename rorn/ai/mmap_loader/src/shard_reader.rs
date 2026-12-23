@@ -73,6 +73,9 @@ impl ShardHeader {
         if payload_end > bytes.len() {
             return Err("truncated .rshard payload");
         }
+        if payload_end < bytes.len() {
+            return Err("unexpected trailing bytes after .rshard payload");
+        }
 
         if flags & FLAG_CRC32_ENABLED != 0 {
             let actual = crc32_ieee(&bytes[SHARD_HEADER_SIZE..payload_end]);

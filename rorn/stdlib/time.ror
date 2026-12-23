@@ -1,0 +1,8 @@
+// Monotonic clocks and deadlines are implemented by rorn_runtime::stdlib::time.
+pub f time_api_version(): i64 {
+  r 37;
+}
+
+pub f time_duration_is_valid(milliseconds: i64): bool {
+  r milliseconds >= 0;
+}

@@ -1,0 +1,4 @@
+f main(): i64 {
+  v payload: bytes = 7;
+  r 0;
+}

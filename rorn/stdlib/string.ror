@@ -1,0 +1,8 @@
+// UTF-8 operations are implemented by rorn_runtime::stdlib::string.
+pub f string_api_version(): i64 {
+  r 37;
+}
+
+pub f string_range_is_valid(length: i64, start: i64, end: i64): bool {
+  r length >= 0 && start >= 0 && start <= end && end <= length;
+}

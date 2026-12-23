@@ -35,6 +35,7 @@ jobs:
                    tests/vm_smoke/verify_shard_and_vm.sh \
                    tests/abi_parity/verify_abi_parity.sh \
                    tests/borrowck/verify_borrowck.sh \
+                   tests/stdlib/verify_stdlib.sh \
                    tooling/packager/manifest_check.sh \
                    bench/scripts/run_benchmarks.sh
 
@@ -228,6 +229,28 @@ jobs:
             "tests/borrowck/fail/01_use_after_move.ror"
             "tests/borrowck/fail/02_aliasing_mut_ref.ror"
             "tests/borrowck/fail/03_non_send_across_task.ror"
+            # Phase 37: Standard library and tensor/shard operations
+            "stdlib/README.md"
+            "stdlib/collections.ror"
+            "stdlib/string.ror"
+            "stdlib/fs.ror"
+            "stdlib/json.ror"
+            "stdlib/time.ror"
+            "runtime/core/src/stdlib/collections.rs"
+            "runtime/core/src/stdlib/string.rs"
+            "runtime/core/src/stdlib/fs.rs"
+            "runtime/core/src/stdlib/json.rs"
+            "runtime/core/src/stdlib/time.rs"
+            "runtime/core/src/stdlib/net.rs"
+            "ai/growable_graph/src/tensor.rs"
+            "tests/stdlib/verify_stdlib.sh"
+            "tests/stdlib/pass/01_collections.ror"
+            "tests/stdlib/pass/02_strings_utf8.ror"
+            "tests/stdlib/pass/03_fs_atomic.ror"
+            "tests/stdlib/pass/04_tensor_rshard.ror"
+            "tests/stdlib/fail/01_invalid_utf8.ror"
+            "tests/stdlib/fail/02_shard_checksum_bad.ror"
+            "tests/stdlib/fail/03_oob_tensor_shape.ror"
           )
 
           for file in "${REQUIRED_FILES[@]}"; do
@@ -788,4 +811,11 @@ jobs:
           chmod +x scripts/build_phase.sh tests/borrowck/verify_borrowck.sh
           ./scripts/build_phase.sh --phase 36
           echo "OK: Phase 36 ownership/concurrency verification passed."
+
+      - name: Verify Phase 37 standard library and tensor/shard operations
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/stdlib/verify_stdlib.sh
+          ./scripts/build_phase.sh --phase 37
+          echo "OK: Phase 37 stdlib and tensor/shard verification passed."
 

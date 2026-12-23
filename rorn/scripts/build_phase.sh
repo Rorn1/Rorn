@@ -15,8 +15,8 @@ usage() {
 Usage: ./scripts/build_phase.sh [OPTIONS]
 
 Options:
-  --all             Verify Phases 1 through 36 (default)
-  --phase <1-36>    Verify a single phase (1..36)
+  --all             Verify Phases 1 through 37 (default)
+  --phase <1-37>    Verify a single phase (1..37)
   --check-only      Run file, syntax, schema, and ABI checks without executing Cargo builds/tests
   --offline-cargo   Force offline workspace Cargo test run (when cargo is available)
   --list            Print supported phases and exit
@@ -62,6 +62,7 @@ list_phases() {
 34  Control Flow, Closures, Pattern Matching & Iteration
 35  Modules, Visibility & Offline Registry
 36  Memory, Ownership & Concurrency
+37  Standard Library Expansion & Tensor/Shard Ops
 EOF
 }
 
@@ -75,16 +76,16 @@ while [[ $# -gt 0 ]]; do
     --phase)
       shift
       if [[ $# -eq 0 ]]; then
-        echo "ERROR: --phase requires an integer from 1 to 36" >&2
+        echo "ERROR: --phase requires an integer from 1 to 37" >&2
         exit 1
       fi
       case "$1" in
-        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36)
+        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37)
           MODE="single"
           SELECTED_PHASE="$1"
           ;;
         *)
-          echo "ERROR: invalid phase '$1' (expected 1..35)" >&2
+          echo "ERROR: invalid phase '$1' (expected 1..37)" >&2
           exit 1
           ;;
       esac
@@ -784,6 +785,34 @@ run_phase_36() {
   bash tests/borrowck/verify_borrowck.sh
 }
 
+run_phase_37() {
+  echo "==> Phase 37: Standard Library Expansion & Tensor/Shard Ops"
+  require_files "phase37" \
+    "stdlib/collections.ror" \
+    "stdlib/string.ror" \
+    "stdlib/fs.ror" \
+    "stdlib/json.ror" \
+    "stdlib/time.ror" \
+    "runtime/core/src/stdlib/collections.rs" \
+    "runtime/core/src/stdlib/string.rs" \
+    "runtime/core/src/stdlib/fs.rs" \
+    "runtime/core/src/stdlib/json.rs" \
+    "runtime/core/src/stdlib/time.rs" \
+    "runtime/core/src/stdlib/net.rs" \
+    "ai/growable_graph/src/tensor.rs" \
+    "tests/stdlib/verify_stdlib.sh" \
+    "tests/stdlib/pass/01_collections.ror" \
+    "tests/stdlib/pass/02_strings_utf8.ror" \
+    "tests/stdlib/pass/03_fs_atomic.ror" \
+    "tests/stdlib/pass/04_tensor_rshard.ror" \
+    "tests/stdlib/fail/01_invalid_utf8.ror" \
+    "tests/stdlib/fail/02_shard_checksum_bad.ror" \
+    "tests/stdlib/fail/03_oob_tensor_shape.ror"
+
+  bash -n tests/stdlib/verify_stdlib.sh
+  bash tests/stdlib/verify_stdlib.sh
+}
+
 run_phase() {
   case "$1" in
     1) check_phase_1 ;;
@@ -822,6 +851,7 @@ run_phase() {
     34) run_phase_34 ;;
     35) run_phase_35 ;;
     36) run_phase_36 ;;
+    37) run_phase_37 ;;
   esac
 }
 
@@ -846,7 +876,7 @@ run_offline_cargo_suite() {
 if [[ "${MODE}" == "single" ]]; then
   run_phase "${SELECTED_PHASE}"
 else
-  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36; do
+  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37; do
     run_phase "${p}"
   done
 fi

@@ -76,7 +76,6 @@ fn truncated_declarations_fail_gracefully() {
         "f main",
         "f main(",
         "f main(a:",
-        "f main(a: unknown_type) {}",
         "f main() {",
         "v",
         "v x",
@@ -95,6 +94,19 @@ fn truncated_declarations_fail_gracefully() {
         let res = try_compile_source(src);
         assert!(res.is_err(), "expected parse/lex error for {:?}", src);
     }
+}
+
+#[test]
+fn unknown_types_are_rejected_by_typechecker() {
+    let tokens = tokenize("f main(a: unknown_type) {}").expect("source should lex");
+    let program = Parser::new(tokens)
+        .parse_program()
+        .expect("source should parse");
+    let diagnostics = rorn_compiler::typecheck::check_program(&program)
+        .expect_err("unknown parameter type should fail type checking");
+    assert!(diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.message.contains("unknown type")));
 }
 
 #[test]

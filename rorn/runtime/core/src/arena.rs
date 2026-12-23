@@ -38,6 +38,23 @@ impl Arena {
         self.offset = 0;
     }
 
+    /// Runs an allocation scope and rewinds its cursor on return or panic.
+    ///
+    /// Offsets allocated inside the scope are invalid after it completes.
+    pub fn scope<R>(&mut self, operation: impl FnOnce(&mut Self) -> R) -> R {
+        let marker = self.offset;
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(self))) {
+            Ok(value) => {
+                self.offset = marker;
+                value
+            }
+            Err(payload) => {
+                self.offset = marker;
+                std::panic::resume_unwind(payload)
+            }
+        }
+    }
+
     /// Returns total bytes currently consumed (including alignment padding).
     pub fn used_bytes(&self) -> usize {
         self.offset
@@ -116,5 +133,26 @@ mod tests {
         assert_eq!(arena.used_bytes(), 0);
         assert_eq!(arena.alloc(16, 8), Some(0));
         assert_eq!(arena.used_bytes(), 16);
+    }
+
+    #[test]
+    fn scope_rewinds_after_return_and_unwind() {
+        let mut arena = Arena::with_capacity(32);
+        assert_eq!(arena.alloc(4, 4), Some(0));
+        let result = arena.scope(|arena| {
+            assert_eq!(arena.alloc(8, 8), Some(8));
+            7
+        });
+        assert_eq!(result, 7);
+        assert_eq!(arena.used_bytes(), 4);
+
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            arena.scope(|arena| {
+                arena.alloc(12, 4).expect("allocation within scope");
+                panic!("scope unwind");
+            });
+        }));
+        assert!(panic.is_err());
+        assert_eq!(arena.used_bytes(), 4);
     }
 }

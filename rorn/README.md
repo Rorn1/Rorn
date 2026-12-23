@@ -127,6 +127,18 @@ Run the offline module and registry gate with:
 
 `registry_local/rorn.lock.json` pins package versions, relative source paths, and content hashes. Phase 35 is integrated into the existing unified runner and CI workflow; it does not add a per-phase script or workflow.
 
+## Phase 36 — Memory, Ownership & Concurrency
+
+Phase 36 adds source-spanned ownership diagnostics for moves and overlapping borrows, reverse-declaration cleanup plans, deterministic arena scopes, and zero-dependency bounded channels and joined task groups. Compiler built-ins `move_value`, `borrow`, `borrow_mut`, `drop`, `spawn`, `join`, `non_send`, `channel`, `send`, `recv`, `close`, and `arena_scope` expose the supported checks.
+
+Run the offline gate with:
+
+```bash
+./scripts/build_phase.sh --phase 36
+```
+
+The consolidated `tests/borrowck/verify_borrowck.sh` checks positive and negative ownership/concurrency cases and runs offline compiler and runtime tests. Phase 36 is part of `--all` and the existing CI workflow; no phase-specific runner or workflow is added.
+
 ## Phase 10 — Release Candidate `v1.0.0-rc1`
 
 Rorn `v1.0.0-rc1` consolidates documentation, security hardening checks, and release-candidate verification inside the existing unified runner and CI workflow (no `phase10.yml` or `build_phase10.sh`).

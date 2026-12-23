@@ -1,4 +1,5 @@
 pub mod arena;
+pub mod channel;
 pub mod fallback;
 
 #[cfg(target_os = "android")]

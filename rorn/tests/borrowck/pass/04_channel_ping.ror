@@ -1,0 +1,7 @@
+f main(): i64 {
+  v channel_handle = channel(1);
+  send(channel_handle, 42);
+  v value = recv(channel_handle);
+  close(channel_handle);
+  r value;
+}

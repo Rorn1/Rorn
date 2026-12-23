@@ -1,4 +1,4 @@
-use rorn_compiler::{codegen_c, linker_rir, modules, typecheck};
+use rorn_compiler::{borrowck, codegen_c, concurrency, linker_rir, modules, typecheck};
 use std::env;
 use std::fs;
 use std::path::Path;
@@ -68,6 +68,20 @@ fn load_and_parse(path: &str, lock: Option<&Path>) -> Result<(String, modules::P
     let project = modules::load_project(path, lock).map_err(|error| error.to_string())?;
     linker_rir::validate_modules(&project.modules).map_err(|error| error.to_string())?;
     typecheck::check_program(&project.program).map_err(|diagnostics| {
+        diagnostics
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
+    })?;
+    borrowck::check_program(&project.program).map_err(|diagnostics| {
+        diagnostics
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
+    })?;
+    concurrency::check_program(&project.program).map_err(|diagnostics| {
         diagnostics
             .iter()
             .map(ToString::to_string)

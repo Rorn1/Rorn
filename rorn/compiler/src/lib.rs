@@ -11,3 +11,5 @@ pub mod patterns;
 pub mod closures;
 pub mod modules;
 pub mod linker_rir;
+pub mod borrowck;
+pub mod concurrency;

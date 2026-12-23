@@ -1,0 +1,5 @@
+f main(): i64 {
+  v value = |n: i64| n;
+  v moved = move_value(value);
+  r value(1);
+}

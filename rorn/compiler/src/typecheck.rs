@@ -835,6 +835,34 @@ impl<'a> Checker<'a> {
                     .collect::<Vec<_>>();
                 match callee.as_str() {
                     "print" => return self.types.unit(),
+                    "move_value" | "borrow" | "borrow_mut" | "non_send" | "arena_scope"
+                        if arg_types.len() == 1 =>
+                    {
+                        return arg_types[0];
+                    }
+                    "drop" | "join" | "close" if arg_types.len() == 1 => {
+                        return self.types.unit();
+                    }
+                    "spawn" if arg_types.len() == 1 => return arg_types[0],
+                    "channel" if arg_types.len() == 1 => {
+                        return self.types.intern(Type::I64);
+                    }
+                    "send" if arg_types.len() == 2 => return self.types.unit(),
+                    "recv" if arg_types.len() == 1 => {
+                        return self.types.intern(Type::I64);
+                    }
+                    "move_value" | "borrow" | "borrow_mut" | "non_send" | "arena_scope"
+                    | "drop" | "join" | "close" | "spawn" | "channel" | "send" | "recv" => {
+                        self.diagnostics.push(Diagnostic::new(
+                            line,
+                            col,
+                            format!(
+                                "incorrect number of arguments for built-in '{}'",
+                                callee
+                            ),
+                        ));
+                        return self.types.error();
+                    }
                     "Some" if arg_types.len() == 1 => {
                         return self.types.enum_type("Option", vec![arg_types[0]]).unwrap();
                     }

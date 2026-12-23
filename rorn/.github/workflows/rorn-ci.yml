@@ -34,6 +34,7 @@ jobs:
                    tests/bindings_smoke/verify_bindings_smoke.sh \
                    tests/vm_smoke/verify_shard_and_vm.sh \
                    tests/abi_parity/verify_abi_parity.sh \
+                   tests/borrowck/verify_borrowck.sh \
                    tooling/packager/manifest_check.sh \
                    bench/scripts/run_benchmarks.sh
 
@@ -214,6 +215,19 @@ jobs:
             "tests/control_flow/fail/02_unreachable_arm.ror"
             "tests/control_flow/fail/03_bad_try_return_type.ror"
             "spec/control-flow.md"
+            # Phase 36: Ownership, concurrency, arena, and channels
+            "compiler/src/borrowck.rs"
+            "compiler/src/concurrency.rs"
+            "compiler/tests/borrowck_tests.rs"
+            "runtime/core/src/channel.rs"
+            "tests/borrowck/verify_borrowck.sh"
+            "tests/borrowck/pass/01_move_and_drop.ror"
+            "tests/borrowck/pass/02_scoped_borrows.ror"
+            "tests/borrowck/pass/03_arena_scope.ror"
+            "tests/borrowck/pass/04_channel_ping.ror"
+            "tests/borrowck/fail/01_use_after_move.ror"
+            "tests/borrowck/fail/02_aliasing_mut_ref.ror"
+            "tests/borrowck/fail/03_non_send_across_task.ror"
           )
 
           for file in "${REQUIRED_FILES[@]}"; do
@@ -767,4 +781,11 @@ jobs:
           chmod +x scripts/build_phase.sh tests/modules/verify_modules.sh
           ./scripts/build_phase.sh --phase 35
           echo "OK: Phase 35 module/linker verification passed."
+
+      - name: Verify Phase 36 ownership, concurrency, arena, and channels
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/borrowck/verify_borrowck.sh
+          ./scripts/build_phase.sh --phase 36
+          echo "OK: Phase 36 ownership/concurrency verification passed."
 

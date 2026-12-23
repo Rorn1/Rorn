@@ -1,0 +1,6 @@
+f main(): i64 {
+  v value = 7;
+  v first = borrow(value);
+  v second = borrow(value);
+  r value;
+}

@@ -35,6 +35,9 @@ pub const OP_CLOSURE_BODY: u8 = 0x19;
 pub const OP_MAKE_TUPLE: u8 = 0x1A;
 pub const OP_MATCH_TUPLE: u8 = 0x1B;
 pub const OP_MATCH_FIELD: u8 = 0x1C;
+pub const OP_DROP_VALUE: u8 = 0x1D;
+pub const OP_ARENA_SCOPE: u8 = 0x1E;
+pub const OP_ARENA_SCOPE_END: u8 = 0x1F;
 const JUMP_OPERAND_BYTES: usize = 10;
 
 struct ControlContext {
@@ -433,6 +436,17 @@ impl IrEncoder {
                 encode_varint(slot as u64, &mut self.code);
             }
             Expr::Call { callee, args } => {
+                if callee == "drop" && args.len() == 1 {
+                    self.encode_expr(&args[0]);
+                    self.code.push(OP_DROP_VALUE);
+                    return;
+                }
+                if callee == "arena_scope" && args.len() == 1 {
+                    self.code.push(OP_ARENA_SCOPE);
+                    self.encode_expr(&args[0]);
+                    self.code.push(OP_ARENA_SCOPE_END);
+                    return;
+                }
                 for arg in args {
                     self.encode_expr(arg);
                 }

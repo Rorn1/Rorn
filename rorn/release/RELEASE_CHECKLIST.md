@@ -272,3 +272,10 @@ Verify against `runtime/targets/android/abis.md` and `tooling/packager/manifest_
 - [ ] Verify `registry_local/rorn.lock.json` exactly matches `registry_local/index.json`; tampered SHA-256 entries must fail before loading package code, with no network fallback.
 - [ ] Run `cargo test --offline -p rorn_compiler`; check the `RORI` header and generated-C smoke results.
 - [ ] Confirm Phase 35 follows Phase 34 in the consolidated `scripts/build_phase.sh` and `rorn-ci.yml`; no phase-specific workflow/runner, `.env`, or generated tracked `target/` artifacts.
+
+## 34. Phase 36: Memory, Ownership & Concurrency
+
+- [ ] Run `./scripts/build_phase.sh --phase 36`; verify use-after-move, overlapping mutable/shared borrows, non-Send task transfers, and unjoined task handles fail with diagnostics and no panic.
+- [ ] Verify deterministic reverse-declaration cleanup plans, arena scope rewind after normal return and unwind, bounded channel FIFO/full/close behavior, and task join/panic reporting.
+- [ ] Run `cargo test --offline -p rorn_compiler -p rorn_runtime` with no third-party dependencies, runtime downloads, `.env`, or C-ABI changes.
+- [ ] Confirm Phase 36 follows Phase 35 in the single `scripts/build_phase.sh` runner and consolidated `.github/workflows/rorn-ci.yml`; no `phase36.yml` or `build_phase36.sh` is added.

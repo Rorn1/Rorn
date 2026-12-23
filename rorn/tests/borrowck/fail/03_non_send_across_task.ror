@@ -1,0 +1,6 @@
+f main(): i64 {
+  v local = non_send(7);
+  v task = spawn(local);
+  join(task);
+  r 0;
+}

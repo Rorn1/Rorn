@@ -1,0 +1,6 @@
+f main(): i64 {
+  v value = 7;
+  v exclusive = borrow_mut(value);
+  v shared = borrow(value);
+  r value;
+}

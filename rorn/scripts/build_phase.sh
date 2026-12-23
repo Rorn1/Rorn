@@ -15,8 +15,8 @@ usage() {
 Usage: ./scripts/build_phase.sh [OPTIONS]
 
 Options:
-  --all             Verify Phases 1 through 35 (default)
-  --phase <1-35>    Verify a single phase (1..35)
+  --all             Verify Phases 1 through 36 (default)
+  --phase <1-36>    Verify a single phase (1..36)
   --check-only      Run file, syntax, schema, and ABI checks without executing Cargo builds/tests
   --offline-cargo   Force offline workspace Cargo test run (when cargo is available)
   --list            Print supported phases and exit
@@ -61,6 +61,7 @@ list_phases() {
 33  Type System, Generics, Traits & Built-in Option/Result
 34  Control Flow, Closures, Pattern Matching & Iteration
 35  Modules, Visibility & Offline Registry
+36  Memory, Ownership & Concurrency
 EOF
 }
 
@@ -74,11 +75,11 @@ while [[ $# -gt 0 ]]; do
     --phase)
       shift
       if [[ $# -eq 0 ]]; then
-        echo "ERROR: --phase requires an integer from 1 to 34" >&2
+        echo "ERROR: --phase requires an integer from 1 to 36" >&2
         exit 1
       fi
       case "$1" in
-        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35)
+        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36)
           MODE="single"
           SELECTED_PHASE="$1"
           ;;
@@ -762,6 +763,27 @@ run_phase_35() {
   bash tests/modules/verify_modules.sh
 }
 
+run_phase_36() {
+  echo "==> Phase 36: Memory, Ownership & Concurrency"
+  require_files "phase36" \
+    "compiler/src/borrowck.rs" \
+    "compiler/src/concurrency.rs" \
+    "compiler/tests/borrowck_tests.rs" \
+    "runtime/core/src/channel.rs" \
+    "runtime/core/src/arena.rs" \
+    "tests/borrowck/verify_borrowck.sh" \
+    "tests/borrowck/pass/01_move_and_drop.ror" \
+    "tests/borrowck/pass/02_scoped_borrows.ror" \
+    "tests/borrowck/pass/03_arena_scope.ror" \
+    "tests/borrowck/pass/04_channel_ping.ror" \
+    "tests/borrowck/fail/01_use_after_move.ror" \
+    "tests/borrowck/fail/02_aliasing_mut_ref.ror" \
+    "tests/borrowck/fail/03_non_send_across_task.ror"
+
+  bash -n tests/borrowck/verify_borrowck.sh
+  bash tests/borrowck/verify_borrowck.sh
+}
+
 run_phase() {
   case "$1" in
     1) check_phase_1 ;;
@@ -799,6 +821,7 @@ run_phase() {
     33) run_phase_33 ;;
     34) run_phase_34 ;;
     35) run_phase_35 ;;
+    36) run_phase_36 ;;
   esac
 }
 
@@ -823,7 +846,7 @@ run_offline_cargo_suite() {
 if [[ "${MODE}" == "single" ]]; then
   run_phase "${SELECTED_PHASE}"
 else
-  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35; do
+  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36; do
     run_phase "${p}"
   done
 fi

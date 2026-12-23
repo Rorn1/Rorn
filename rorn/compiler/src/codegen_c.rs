@@ -73,6 +73,7 @@ pub fn emit_c(program: &Program) -> String {
          static inline RornPayload rorn_payload_i64(long long value) { RornPayload payload = {.i64 = value}; return payload; }\n\
          static inline RornPayload rorn_payload_f64(double value) { RornPayload payload = {.f64 = value}; return payload; }\n\
          static inline RornPayload rorn_payload_str(const char *value) { RornPayload payload = {.str = value}; return payload; }\n\
+         static inline RornPayload rorn_call0(RornClosure closure) { return closure.call(closure.env, 0, NULL); }\n\
          #define RORN_PAYLOAD(v) _Generic((v), double: rorn_payload_f64, float: rorn_payload_f64, char*: rorn_payload_str, const char*: rorn_payload_str, default: rorn_payload_i64)(v)\n\
          #define rorn_option_some(v) ((RornOption){1, RORN_PAYLOAD(v)})\n\
          #define rorn_option_none() ((RornOption){0, {.i64=0}})\n\
@@ -1295,6 +1296,23 @@ fn emit_expr(
         Expr::Call { callee, args } if callee == "print" => {
             emit_print_call(args, env, aliases)
         }
+        Expr::Call { callee, args }
+            if matches!(callee.as_str(), "move_value" | "borrow" | "borrow_mut" | "non_send")
+                && args.len() == 1 =>
+        {
+            emit_expr(&args[0], env, aliases)
+        }
+        Expr::Call { callee, args } if callee == "drop" && args.len() == 1 => {
+            format!("((void)({}))", emit_expr(&args[0], env, aliases))
+        }
+        Expr::Call { callee, args } if callee == "arena_scope" && args.len() == 1 => {
+            let value = emit_expr(&args[0], env, aliases);
+            if is_closure(&args[0]) {
+                format!("rorn_call0({}).i64", value)
+            } else {
+                value
+            }
+        }
         Expr::Call { callee, args } if env.get(callee) == Some(&CType::Closure) => {
             let rendered_args = if args.is_empty() {
                 "NULL".to_string()
@@ -1485,6 +1503,12 @@ fn infer_expr_type(expr: &Expr, env: &HashMap<String, CType>) -> CType {
         Expr::Int(_) => CType::Int,
         Expr::Str(_) => CType::Str,
         Expr::Ident(name) => env.get(name).copied().unwrap_or(CType::Unknown),
+        Expr::Call { callee, args }
+            if matches!(callee.as_str(), "move_value" | "borrow" | "borrow_mut" | "non_send" | "arena_scope")
+                && args.len() == 1 =>
+        {
+            infer_expr_type(&args[0], env)
+        }
         Expr::Call { .. } => CType::Int,
         Expr::Binary { .. } => CType::Int,
         Expr::Range { .. } => CType::Int,
@@ -1683,6 +1707,10 @@ fn unlocated(expr: &Expr) -> &Expr {
         Expr::Located { expr, .. } => unlocated(expr),
         other => other,
     }
+}
+
+fn is_closure(expr: &Expr) -> bool {
+    matches!(unlocated(expr), Expr::Closure { .. })
 }
 
 fn c_label(label: &str) -> String {

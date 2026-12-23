@@ -1,0 +1,10 @@
+[package]
+name = "rorn_fmt_lsp"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rorn_compiler = { path = "../../compiler" }

@@ -1,14 +1,21 @@
 use rorn_compiler::{borrowck, codegen_c, concurrency, linker_rir, modules, typecheck};
+use rorn_compiler::{lexer, parser::Parser};
+use rorn_fmt_lsp::diagnostics::{diagnostics_json, Diagnostic};
 use std::env;
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::process;
 
 fn print_usage() {
     eprintln!("Usage:");
     eprintln!("  rorc check <file.ror> [--lock <path>]");
+    eprintln!("  rorc check <file.ror> [--diagnostics-json] [--lock <path>]");
+    eprintln!("  rorc test <file.ror> [--lock <path>]");
     eprintln!("  rorc build <file.ror> [--emit-rir <out.rir>] [--strip] [--lock <path>]");
     eprintln!("  rorc emit-c <file.ror> -o <out.c> [--lock <path>]");
+    eprintln!("  rorc fmt [--check] [--diff] [--diagnostics-json] <file.ror>");
+    eprintln!("  rorc lsp");
 }
 
 fn parse_build_args(
@@ -104,10 +111,48 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         "check" => {
-            let (input, lock) = parse_check_args(&args[2..])?;
-            let (source, _project) = load_and_parse(&input, lock.as_deref().map(Path::new))?;
+            let (input, lock, diagnostics_json_mode) = parse_check_args(&args[2..])?;
+            let source = fs::read_to_string(&input)
+                .map_err(|error| format!("failed to read '{}': {}", input, error))?;
+            if diagnostics_json_mode {
+                let diagnostics = parse_diagnostics(&input, &source);
+                if !diagnostics.is_empty() {
+                    println!("{}", diagnostics_json(&diagnostics));
+                    return Err("diagnostics emitted".to_string());
+                }
+            }
+            let (source, _project) =
+                match load_and_parse(&input, lock.as_deref().map(Path::new)) {
+                    Ok(result) => result,
+                    Err(error) if diagnostics_json_mode => {
+                        let diagnostic = Diagnostic::error(
+                            &input,
+                            1,
+                            1,
+                            "RORN-CHECK-001",
+                            error,
+                            "cli",
+                        );
+                        println!("{}", diagnostics_json(&[diagnostic]));
+                        return Err("diagnostics emitted".to_string());
+                    }
+                    Err(error) => return Err(error),
+                };
             println!("OK: {} ({} bytes)", input, source.len());
             Ok(())
+        }
+        "test" => {
+            let (input, lock, _) = parse_check_args(&args[2..])?;
+            let (source, _) = load_and_parse(&input, lock.as_deref().map(Path::new))?;
+            println!("OK: test target {} ({} bytes)", input, source.len());
+            Ok(())
+        }
+        "fmt" => run_fmt(&args[2..]),
+        "lsp" => {
+            if args.len() != 2 {
+                return Err("usage: rorc lsp (JSON-RPC over stdio)".to_string());
+            }
+            rorn_fmt_lsp::lsp_server::serve(io::stdin().lock(), io::stdout().lock())
         }
         "build" => {
             let (input_path, output_path, strip, lock) =
@@ -156,12 +201,14 @@ fn run() -> Result<(), String> {
     }
 }
 
-fn parse_check_args(args: &[String]) -> Result<(String, Option<String>), String> {
+fn parse_check_args(args: &[String]) -> Result<(String, Option<String>, bool), String> {
     let mut input = None;
     let mut lock = None;
+    let mut diagnostics_json = false;
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
+            "--diagnostics-json" => diagnostics_json = true,
             "--lock" => {
                 index += 1;
                 lock = Some(
@@ -178,12 +225,166 @@ fn parse_check_args(args: &[String]) -> Result<(String, Option<String>), String>
     Ok((
         input.ok_or_else(|| "missing input .ror file path".to_string())?,
         lock,
+        diagnostics_json,
     ))
+}
+
+fn parse_diagnostics(file: &str, source: &str) -> Vec<Diagnostic> {
+    match lexer::tokenize(source) {
+        Ok(tokens) => {
+            let (program, errors) = Parser::new(tokens).parse_program_recovering();
+            let mut diagnostics = errors
+                .into_iter()
+                .map(|error| {
+                    Diagnostic::error(
+                        file,
+                        error.line,
+                        error.col,
+                        "RORN-PARSE-001",
+                        error.message,
+                        "parser",
+                    )
+                })
+                .collect::<Vec<_>>();
+            if diagnostics.is_empty() {
+                if let Err(errors) = typecheck::check_program(&program) {
+                    diagnostics.extend(errors.into_iter().map(|error| {
+                        Diagnostic::error(
+                            file,
+                            error.line,
+                            error.col,
+                            "RORN-TYPE-001",
+                            error.message,
+                            "typecheck",
+                        )
+                    }));
+                } else {
+                    if let Err(errors) = borrowck::check_program(&program) {
+                        diagnostics.extend(errors.into_iter().map(|error| {
+                            Diagnostic::error(
+                                file,
+                                error.line,
+                                error.col,
+                                "RORN-BORROW-001",
+                                error.message,
+                                "borrowck",
+                            )
+                        }));
+                    }
+                    if let Err(errors) = concurrency::check_program(&program) {
+                        diagnostics.extend(errors.into_iter().map(|error| {
+                            Diagnostic::error(
+                                file,
+                                error.line,
+                                error.col,
+                                "RORN-CONCURRENCY-001",
+                                error.message,
+                                "concurrency",
+                            )
+                        }));
+                    }
+                }
+            }
+            diagnostics
+        }
+        Err(error) => vec![Diagnostic::error(
+            file,
+            error.line,
+            error.col,
+            "RORN-LEX-001",
+            error.message,
+            "lexer",
+        )],
+    }
+}
+
+fn run_fmt(args: &[String]) -> Result<(), String> {
+    let mut check = false;
+    let mut show_diff = false;
+    let mut diagnostics_json_mode = false;
+    let mut file = None;
+    for arg in args {
+        match arg.as_str() {
+            "--check" => check = true,
+            "--diff" => show_diff = true,
+            "--diagnostics-json" => diagnostics_json_mode = true,
+            _ if file.is_none() => file = Some(arg.as_str()),
+            _ => return Err(format!("unexpected fmt argument '{}'", arg)),
+        }
+    }
+    let path = file.ok_or_else(|| "missing input .ror file path".to_string())?;
+    if show_diff && !check {
+        return Err("--diff requires --check".to_string());
+    }
+    let original = fs::read_to_string(path)
+        .map_err(|error| format!("failed to read '{}': {}", path, error))?;
+    let formatted = match rorn_fmt_lsp::formatter::format(&original) {
+        Ok(formatted) => formatted,
+        Err(error) if diagnostics_json_mode => {
+            let (line, col) = line_col_at_byte(&original, error.offset);
+            let diagnostic = Diagnostic::error(
+                path,
+                line,
+                col,
+                "RORN-FMT-001",
+                error.to_string(),
+                "fmt",
+            );
+            println!("{}", diagnostics_json(&[diagnostic]));
+            return Err("diagnostics emitted".to_string());
+        }
+        Err(error) => return Err(error.to_string()),
+    };
+    if check {
+        if original != formatted {
+            if diagnostics_json_mode {
+                let diagnostic = Diagnostic::error(
+                    path,
+                    1,
+                    1,
+                    "RORN-FMT-002",
+                    "file is not in canonical Rorn format",
+                    "fmt",
+                )
+                .with_hint("run `rorc fmt <file.ror>` to apply formatting");
+                println!("{}", diagnostics_json(&[diagnostic]));
+            } else if show_diff {
+                eprint!("{}", rorn_fmt_lsp::formatter::diff(&original, &formatted));
+            } else {
+                eprintln!(
+                    "{}",
+                    rorn_fmt_lsp::formatter::diff(&original, &formatted)
+                );
+            }
+            if diagnostics_json_mode {
+                return Err("diagnostics emitted".to_string());
+            }
+            return Err(format!("{} is not formatted", path));
+        }
+        println!("OK: {} is formatted", path);
+    } else {
+        fs::write(path, formatted)
+            .map_err(|error| format!("failed to write '{}': {}", path, error))?;
+        println!("Formatted {}", path);
+    }
+    Ok(())
+}
+
+fn line_col_at_byte(source: &str, offset: usize) -> (usize, usize) {
+    let prefix = &source[..offset.min(source.len())];
+    let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
+    let col = prefix
+        .rsplit('\n')
+        .next()
+        .map_or(1, |line| line.chars().count() + 1);
+    (line, col)
 }
 
 fn main() {
     if let Err(err) = run() {
-        eprintln!("error: {}", err);
+        if err != "diagnostics emitted" {
+            eprintln!("error: {}", err);
+        }
         process::exit(1);
     }
 }

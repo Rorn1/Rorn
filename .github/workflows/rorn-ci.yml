@@ -93,6 +93,11 @@ jobs:
           ROOT="${{ steps.root.outputs.dir }}"
           bash "$ROOT/scripts/build_phase.sh" --phase 37
 
+      - name: Verify Phase 38 formatter, diagnostics, and LSP tooling
+        run: |
+          ROOT="${{ steps.root.outputs.dir }}"
+          bash "$ROOT/scripts/build_phase.sh" --phase 38
+
       - name: Offline Rust check (skip gracefully if toolchain/cache unavailable)
         run: |
           ROOT="${{ steps.root.outputs.dir }}"

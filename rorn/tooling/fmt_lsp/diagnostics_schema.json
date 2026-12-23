@@ -46,7 +46,7 @@
     },
     "source": {
       "type": "string",
-      "enum": ["lexer", "parser", "ir", "codegen_c", "fmt", "abi", "ai_shard"],
+      "enum": ["lexer", "parser", "typecheck", "borrowck", "concurrency", "cli", "ir", "codegen_c", "fmt", "abi", "ai_shard"],
       "description": "Optional subsystem that emitted the diagnostic."
     },
     "end_line": {
@@ -62,6 +62,23 @@
     "hint": {
       "type": "string",
       "description": "Optional actionable remediation suggestion."
+    },
+    "related": {
+      "type": "array",
+      "description": "Optional secondary spans related to the primary diagnostic.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "line", "col", "end_line", "end_col", "message"],
+        "properties": {
+          "file": { "type": "string", "minLength": 1 },
+          "line": { "type": "integer", "minimum": 1 },
+          "col": { "type": "integer", "minimum": 1 },
+          "end_line": { "type": "integer", "minimum": 1 },
+          "end_col": { "type": "integer", "minimum": 1 },
+          "message": { "type": "string", "minLength": 1 }
+        }
+      }
     }
   }
 }

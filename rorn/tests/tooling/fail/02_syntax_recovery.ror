@@ -1,0 +1,5 @@
+f main(): i {
+  v first = ;
+  v second = ;
+  r 0;
+}

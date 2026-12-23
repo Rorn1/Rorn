@@ -287,3 +287,12 @@ Verify against `runtime/targets/android/abis.md` and `tooling/packager/manifest_
 - [ ] Verify `.rshard` CRC and exact-length validation, F32/Q8_0 read/write, and shape/stride/index bounds checks; malformed input must fail cleanly.
 - [ ] Run `cargo test --offline -p rorn_compiler -p rorn_runtime -p rorn_ai` with no third-party dependencies, runtime downloads, `.env`, or C-ABI changes.
 - [ ] Confirm Phase 37 follows Phase 36 in the unified `scripts/build_phase.sh` and existing `rorn-ci.yml`; no phase-specific workflow or runner is added.
+
+## 36. Phase 38: Tooling, Formatter, Diagnostics & LSP
+
+- [ ] Run `./scripts/build_phase.sh --phase 38`; verify `rorc fmt` and `ror fmt` produce idempotent output and preserve comments/string escapes.
+- [ ] Verify `fmt --check --diff` leaves input unchanged and returns non-zero with a useful diff when formatting is needed.
+- [ ] Verify JSON diagnostics match `tooling/fmt_lsp/diagnostics_schema.json`, including stable codes and 1-based compiler coordinates.
+- [ ] Replay LSP initialize, open/change diagnostics, hover, definition, completion, shutdown, and exit over stdio `Content-Length` frames; confirm repeated syntax errors recover without panics.
+- [ ] Run `cargo test --offline -p rorn_compiler -p rorn_fmt_lsp -p rorc`; confirm no network, `.env`, or phase-specific workflow/runner was added.
+- [ ] Confirm Phase 38 follows Phase 37 in the unified `scripts/build_phase.sh` and existing CI workflow copies.

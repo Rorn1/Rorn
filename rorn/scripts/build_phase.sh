@@ -15,8 +15,8 @@ usage() {
 Usage: ./scripts/build_phase.sh [OPTIONS]
 
 Options:
-  --all             Verify Phases 1 through 37 (default)
-  --phase <1-37>    Verify a single phase (1..37)
+  --all             Verify Phases 1 through 38 (default)
+  --phase <1-38>    Verify a single phase (1..38)
   --check-only      Run file, syntax, schema, and ABI checks without executing Cargo builds/tests
   --offline-cargo   Force offline workspace Cargo test run (when cargo is available)
   --list            Print supported phases and exit
@@ -63,6 +63,7 @@ list_phases() {
 35  Modules, Visibility & Offline Registry
 36  Memory, Ownership & Concurrency
 37  Standard Library Expansion & Tensor/Shard Ops
+38  Tooling, Formatter, Diagnostics & LSP
 EOF
 }
 
@@ -76,11 +77,11 @@ while [[ $# -gt 0 ]]; do
     --phase)
       shift
       if [[ $# -eq 0 ]]; then
-        echo "ERROR: --phase requires an integer from 1 to 37" >&2
+        echo "ERROR: --phase requires an integer from 1 to 38" >&2
         exit 1
       fi
       case "$1" in
-        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37)
+        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38)
           MODE="single"
           SELECTED_PHASE="$1"
           ;;
@@ -813,6 +814,28 @@ run_phase_37() {
   bash tests/stdlib/verify_stdlib.sh
 }
 
+run_phase_38() {
+  echo "==> Phase 38: Tooling, Formatter, Diagnostics & LSP"
+  require_files "phase38" \
+    "tooling/fmt_lsp/Cargo.toml" \
+    "tooling/fmt_lsp/src/formatter.rs" \
+    "tooling/fmt_lsp/src/diagnostics.rs" \
+    "tooling/fmt_lsp/src/lsp_server.rs" \
+    "tooling/fmt_lsp/format_contract.md" \
+    "tooling/fmt_lsp/diagnostics_schema.json" \
+    "tooling/rorc/main.rs" \
+    "tooling/rorc/ror.rs" \
+    "compiler/src/parser.rs" \
+    "tests/tooling/verify_tooling.sh" \
+    "tests/tooling/pass/01_fmt_idempotent.ror" \
+    "tests/tooling/pass/02_lsp_initialize.jsonl" \
+    "tests/tooling/fail/01_fmt_check_diff.ror" \
+    "tests/tooling/fail/02_syntax_recovery.ror"
+
+  bash -n tests/tooling/verify_tooling.sh
+  bash tests/tooling/verify_tooling.sh
+}
+
 run_phase() {
   case "$1" in
     1) check_phase_1 ;;
@@ -852,6 +875,7 @@ run_phase() {
     35) run_phase_35 ;;
     36) run_phase_36 ;;
     37) run_phase_37 ;;
+    38) run_phase_38 ;;
   esac
 }
 
@@ -876,7 +900,7 @@ run_offline_cargo_suite() {
 if [[ "${MODE}" == "single" ]]; then
   run_phase "${SELECTED_PHASE}"
 else
-  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37; do
+  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38; do
     run_phase "${p}"
   done
 fi

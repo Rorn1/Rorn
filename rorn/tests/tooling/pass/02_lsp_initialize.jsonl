@@ -1,0 +1,9 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///tmp/tooling.ror","languageId":"ror","version":1,"text":"f helper(): i {\n  r 1;\n}\nf main(): i {\n  r helper();\n}\n"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///tmp/tooling.ror"},"position":{"line":4,"character":6}}}
+{"jsonrpc":"2.0","id":3,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///tmp/tooling.ror"},"position":{"line":4,"character":6}}}
+{"jsonrpc":"2.0","id":4,"method":"textDocument/completion","params":{"textDocument":{"uri":"file:///tmp/tooling.ror"},"position":{"line":4,"character":6}}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"file:///tmp/tooling.ror","version":2},"contentChanges":[{"text":"f main(): i {\n  v first = ;\n  v second = ;\n  r 0;\n}\n"}]}}
+{"jsonrpc":"2.0","id":5,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit"}

@@ -1,0 +1,5 @@
+// Keep this comment through formatting.
+f add(a:i,b:i):i{v sum:i=a+b; // inline keep
+r sum;}
+
+f main():i{v message:s="hello\\nworld";print(message);r add(2,3);}

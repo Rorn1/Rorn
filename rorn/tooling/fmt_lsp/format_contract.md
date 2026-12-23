@@ -14,7 +14,7 @@ This specification defines the canonical source layout for `.ror` files so code 
    - No space before `,`; one space after `,` in parameter and argument lists (`add(a: i, b: i)`).
    - No space between a function name and `(`.
    - Unary minus attaches tightly to its operand (`-1`, `-(a + b)`).
-6. **Minimal byte footprint:** Avoid redundant parentheses, trailing whitespace, consecutive blank lines (max 1 blank line between top-level functions), and verbose banners in production `.ror` files. Comments use `// ` and are stripped from `.rir` compilation automatically.
+6. **Minimal byte footprint:** Avoid redundant parentheses, trailing whitespace, consecutive blank lines (max 1 blank line between top-level functions), and verbose banners in production `.ror` files. Line and nested block comments are preserved by formatting and ignored by compilation.
 
 ## Canonical Example
 
@@ -36,5 +36,6 @@ f main(): i {
 - **Reserved single-letter keywords:** `f`, `v`, and `r` are always lexed as keywords; formatters and rename providers MUST reject renaming any symbol to `f`, `v`, or `r`.
 - **String literal escapes:** Preserve `\"`, `\\`, `\n`, `\r`, and `\t` verbatim. Do not wrap lines inside string literals (raw newlines are lex errors in Phase 0/1).
 - **Comments:** Preserve leading and inline `//` comments verbatim; emit a diagnostic rather than silently dropping comments attached to declarations.
+- **Formatter determinism:** `rorc fmt` and `ror fmt` produce byte-stable output; formatting an already formatted file leaves it unchanged. `--check` reports a diff and exits non-zero without modifying the input.
 - **Line/column coordinates:** `lexer.rs` and `parser.rs` report **1-based** `line` and `col` counted by Unicode scalar value (`char`). LSP adapters expecting 0-based UTF-16 code units MUST explicitly convert `(line - 1, utf16_col)`.
-- **Error recovery:** On parse errors, an LSP server should stop at the first fatal syntax error cleanly or isolate recovery per top-level `f` block without cascading false diagnostics.
+- **Error recovery:** The parser reports multiple independent statement errors when it can synchronize at a statement boundary, and otherwise resumes at the next top-level declaration. Recovery must not panic or emit cascading diagnostics from tokens it skipped.

@@ -151,6 +151,18 @@ Run the consolidated offline gate with:
 
 The gate checks `.ror` fixtures and runs offline compiler, runtime, and AI tests. Phase 37 is included in `--all` and the existing CI workflows; no phase-specific script or workflow is added.
 
+## Phase 38 — Tooling, Formatter, Diagnostics & LSP
+
+Phase 38 adds deterministic comment-preserving `rorc fmt` / `ror fmt`, non-mutating `--check --diff`, schema-shaped JSON diagnostics, statement-level parser error recovery, and a stdio JSON-RPC LSP with initialize, document diagnostics, hover, definition, completion, and shutdown support. `rorc test <file.ror>` provides a compiler-check test target. All new tooling uses the existing compiler and Rust standard library only.
+
+Run the offline gate with:
+
+```bash
+./scripts/build_phase.sh --phase 38
+```
+
+The gate checks formatter idempotency, LSP framing and capabilities, recovered multi-error diagnostics, and compiler/tooling unit tests. Phase 38 is included in `--all` and the existing CI workflow copies; no phase-specific workflow or runner is added.
+
 ## Phase 10 — Release Candidate `v1.0.0-rc1`
 
 Rorn `v1.0.0-rc1` consolidates documentation, security hardening checks, and release-candidate verification inside the existing unified runner and CI workflow (no `phase10.yml` or `build_phase10.sh`).

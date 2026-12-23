@@ -7,6 +7,7 @@ name = "rorc"
 version = "0.1.0"
 dependencies = [
  "rorn_compiler",
+ "rorn_fmt_lsp",
 ]
 
 [[package]]
@@ -35,6 +36,13 @@ dependencies = [
 [[package]]
 name = "rorn_compiler"
 version = "0.1.0"
+
+[[package]]
+name = "rorn_fmt_lsp"
+version = "0.1.0"
+dependencies = [
+ "rorn_compiler",
+]
 
 [[package]]
 name = "rorn_runtime"

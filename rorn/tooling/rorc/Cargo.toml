@@ -7,5 +7,10 @@ edition = "2021"
 name = "rorc"
 path = "main.rs"
 
+[[bin]]
+name = "ror"
+path = "ror.rs"
+
 [dependencies]
 rorn_compiler = { path = "../../compiler" }
+rorn_fmt_lsp = { path = "../fmt_lsp" }

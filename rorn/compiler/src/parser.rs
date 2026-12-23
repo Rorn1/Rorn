@@ -27,6 +27,7 @@ impl std::error::Error for ParseError {}
 pub struct Parser {
     tokens: Vec<Token>,
     pos: usize,
+    errors: Vec<ParseError>,
 }
 
 impl Parser {
@@ -38,15 +39,71 @@ impl Parser {
                 col: 1,
             });
         }
-        Self { tokens, pos: 0 }
+        Self {
+            tokens,
+            pos: 0,
+            errors: Vec::new(),
+        }
     }
 
     pub fn parse_program(&mut self) -> Result<Program, ParseError> {
+        let (program, errors) = self.parse_program_recovering();
+        if let Some(error) = errors.into_iter().next() {
+            return Err(error);
+        }
+        Ok(program)
+    }
+
+    pub fn parse_program_recovering(&mut self) -> (Program, Vec<ParseError>) {
+        self.errors.clear();
         let mut statements = Vec::new();
         while self.peek().kind != TokenKind::Eof {
-            statements.push(self.parse_stmt()?);
+            let start = self.pos;
+            match self.parse_stmt() {
+                Ok(statement) => statements.push(statement),
+                Err(error) => {
+                    self.errors.push(error);
+                    self.recover_statement(start, false);
+                }
+            }
         }
-        Ok(Program { statements })
+        (Program { statements }, std::mem::take(&mut self.errors))
+    }
+
+    fn recover_statement(&mut self, start: usize, in_block: bool) {
+        if self.pos == start && self.peek().kind != TokenKind::Eof {
+            self.advance();
+        }
+        loop {
+            let token = self.peek();
+            if token.kind == TokenKind::Eof || (in_block && token.kind == TokenKind::RBrace) {
+                return;
+            }
+            if token.kind == TokenKind::Semicolon {
+                self.advance();
+                return;
+            }
+            let statement_start = matches!(
+                token.kind,
+                TokenKind::Fn
+                    | TokenKind::Trait
+                    | TokenKind::Impl
+                    | TokenKind::Struct
+                    | TokenKind::Enum
+                    | TokenKind::Var
+                    | TokenKind::Return
+                    | TokenKind::If
+                    | TokenKind::While
+                    | TokenKind::Loop
+                    | TokenKind::For
+                    | TokenKind::Break
+                    | TokenKind::Continue
+            );
+            if statement_start && self.pos > start {
+                return;
+            }
+            self.advance();
+        }
     }
 
     fn peek(&self) -> &Token {
@@ -545,7 +602,14 @@ impl Parser {
         self.expect_punct(&TokenKind::LBrace, "{")?;
         let mut stmts = Vec::new();
         while !matches!(self.peek().kind, TokenKind::RBrace | TokenKind::Eof) {
-            stmts.push(self.parse_stmt()?);
+            let start = self.pos;
+            match self.parse_stmt() {
+                Ok(statement) => stmts.push(statement),
+                Err(error) => {
+                    self.errors.push(error);
+                    self.recover_statement(start, true);
+                }
+            }
         }
         self.expect_punct(&TokenKind::RBrace, "}")?;
         Ok(stmts)
@@ -981,8 +1045,37 @@ impl Parser {
                     break;
                 }
             }
+
         }
         self.expect_punct(&TokenKind::RParen, ")")?;
         Ok(Expr::Call { callee, args })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lexer;
+
+    #[test]
+    fn recovering_parser_reports_multiple_statement_errors_and_continues() {
+        let tokens = lexer::tokenize(
+            "f main(): i {\n v first = ;\n v second = ;\n r 0;\n}\nf next(): i { r 1; }",
+        )
+        .expect("fixture should lex");
+        let (program, errors) = Parser::new(tokens).parse_program_recovering();
+        assert_eq!(errors.len(), 2);
+        assert_eq!(errors[0].line, 2);
+        assert_eq!(errors[1].line, 3);
+        assert_eq!(program.statements.len(), 2);
+    }
+
+    #[test]
+    fn fail_fast_parser_remains_compatible_with_existing_callers() {
+        let tokens = lexer::tokenize("f main() { v item = ; }").expect("fixture should lex");
+        let error = Parser::new(tokens)
+            .parse_program()
+            .expect_err("fail-fast API should return first error");
+        assert_eq!(error.line, 1);
     }
 }

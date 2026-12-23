@@ -36,6 +36,7 @@ jobs:
                    tests/abi_parity/verify_abi_parity.sh \
                    tests/borrowck/verify_borrowck.sh \
                    tests/stdlib/verify_stdlib.sh \
+                   tests/tooling/verify_tooling.sh \
                    tooling/packager/manifest_check.sh \
                    bench/scripts/run_benchmarks.sh
 
@@ -251,6 +252,22 @@ jobs:
             "tests/stdlib/fail/01_invalid_utf8.ror"
             "tests/stdlib/fail/02_shard_checksum_bad.ror"
             "tests/stdlib/fail/03_oob_tensor_shape.ror"
+            # Phase 38: Formatter, diagnostics, recovery, and LSP tooling
+            "tooling/fmt_lsp/Cargo.toml"
+            "tooling/fmt_lsp/src/formatter.rs"
+            "tooling/fmt_lsp/src/diagnostics.rs"
+            "tooling/fmt_lsp/src/lsp_server.rs"
+            "tooling/fmt_lsp/format_contract.md"
+            "tooling/fmt_lsp/diagnostics_schema.json"
+            "tooling/rorc/Cargo.toml"
+            "tooling/rorc/main.rs"
+            "tooling/rorc/ror.rs"
+            "compiler/src/parser.rs"
+            "tests/tooling/verify_tooling.sh"
+            "tests/tooling/pass/01_fmt_idempotent.ror"
+            "tests/tooling/pass/02_lsp_initialize.jsonl"
+            "tests/tooling/fail/01_fmt_check_diff.ror"
+            "tests/tooling/fail/02_syntax_recovery.ror"
           )
 
           for file in "${REQUIRED_FILES[@]}"; do
@@ -818,4 +835,11 @@ jobs:
           chmod +x scripts/build_phase.sh tests/stdlib/verify_stdlib.sh
           ./scripts/build_phase.sh --phase 37
           echo "OK: Phase 37 stdlib and tensor/shard verification passed."
+
+      - name: Verify Phase 38 formatter, diagnostics, and LSP tooling
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/tooling/verify_tooling.sh
+          ./scripts/build_phase.sh --phase 38
+          echo "OK: Phase 38 tooling verification passed."
 

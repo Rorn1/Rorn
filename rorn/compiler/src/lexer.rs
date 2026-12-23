@@ -119,7 +119,7 @@ impl Lexer {
         Some(ch)
     }
 
-    fn skip_whitespace_and_comments(&mut self) {
+    fn skip_whitespace_and_comments(&mut self) -> Result<(), LexError> {
         loop {
             match self.peek() {
                 Some(' ' | '\t' | '\r' | '\n') => {
@@ -132,7 +132,38 @@ impl Lexer {
                         }
                     }
                 }
-                _ => break,
+                Some('/') if self.peek_next() == Some('*') => {
+                    let line = self.line;
+                    let col = self.col;
+                    self.advance();
+                    self.advance();
+                    let mut nesting = 1usize;
+                    while nesting > 0 {
+                        match (self.peek(), self.peek_next()) {
+                            (Some('/'), Some('*')) => {
+                                self.advance();
+                                self.advance();
+                                nesting += 1;
+                            }
+                            (Some('*'), Some('/')) => {
+                                self.advance();
+                                self.advance();
+                                nesting -= 1;
+                            }
+                            (Some(_), _) => {
+                                self.advance();
+                            }
+                            (None, _) => {
+                                return Err(LexError {
+                                    line,
+                                    col,
+                                    message: "unterminated block comment".to_string(),
+                                });
+                            }
+                        }
+                    }
+                }
+                _ => return Ok(()),
             }
         }
     }
@@ -251,7 +282,7 @@ impl Lexer {
         let mut tokens = Vec::new();
 
         loop {
-            self.skip_whitespace_and_comments();
+            self.skip_whitespace_and_comments()?;
             let line = self.line;
             let col = self.col;
 
@@ -360,4 +391,18 @@ impl Lexer {
 
 pub fn tokenize(source: &str) -> Result<Vec<Token>, LexError> {
     Lexer::new(source).next_tokens()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn skips_nested_block_comments_and_rejects_unterminated_comments() {
+        let tokens = tokenize("/* outer /* nested */ done */ f main() {}")
+            .expect("closed comments should be skipped");
+        assert_eq!(tokens[0].kind, TokenKind::Fn);
+        let error = tokenize("f main() {} /* open").expect_err("open comment should fail");
+        assert_eq!(error.message, "unterminated block comment");
+    }
 }

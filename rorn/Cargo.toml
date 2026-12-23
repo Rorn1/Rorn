@@ -1,3 +1,4 @@
 [workspace]
 members = ["compiler", "tooling/rorc", "bridge", "runtime", "ai", "bench"]
+exclude = ["tests/rir_decoder_rs", "tests/shard_engine_rs", "bridge/ffi_rs"]
 resolver = "2"

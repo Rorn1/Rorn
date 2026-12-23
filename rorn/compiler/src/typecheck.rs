@@ -1,5 +1,5 @@
 use crate::ast::{
-    BinOp, Expr, GenericParam, Program, Stmt, StructField, TraitMethod,
+    BinOp, Expr, GenericParam, MatchArm, Pattern, Program, Stmt, StructField, TraitMethod,
 };
 use crate::resolve::{resolve, Diagnostic};
 use crate::types::{TyId, Type, TypeStore};
@@ -10,6 +10,14 @@ struct FunctionInfo {
     generics: Vec<GenericParam>,
     params: Vec<TyId>,
     return_type: TyId,
+}
+
+#[derive(Debug, Clone)]
+struct LoopContext {
+    label: Option<String>,
+    accepts_value: bool,
+    is_loop: bool,
+    result_type: Option<TyId>,
 }
 
 pub fn check_program(program: &Program) -> Result<(), Vec<Diagnostic>> {
@@ -27,6 +35,9 @@ struct Checker<'a> {
     implementations: Vec<(String, String, usize, usize)>,
     substitutions: HashMap<u32, TyId>,
     next_infer: u32,
+    next_closure: usize,
+    current_function: String,
+    loop_stack: Vec<LoopContext>,
     diagnostics: Vec<Diagnostic>,
     current_return: Option<TyId>,
 }
@@ -43,6 +54,9 @@ impl<'a> Checker<'a> {
             implementations: Vec::new(),
             substitutions: HashMap::new(),
             next_infer: 0,
+            next_closure: 0,
+            current_function: String::new(),
+            loop_stack: Vec::new(),
             diagnostics: Vec::new(),
             current_return: None,
         }
@@ -411,6 +425,8 @@ impl<'a> Checker<'a> {
         let Some(info) = info else {
             return;
         };
+        self.current_function = name.clone();
+        self.next_closure = 0;
         self.current_return = Some(info.return_type);
         let mut locals = HashMap::new();
         for (param, ty) in params.iter().zip(info.params.iter()) {
@@ -422,40 +438,236 @@ impl<'a> Checker<'a> {
             .collect::<Vec<_>>();
         let bounds = generic_bounds(generics);
         for inner in body {
-            match inner {
-                Stmt::VarDecl {
-                    name,
-                    type_name,
-                    value,
-                } => {
-                    let (value_line, value_col) = expr_location(value, *line, *col);
-                    let value_ty = self.infer_expr(value, &mut locals, &bounds, *line, *col);
-                    let var_ty = if let Some(annotation) = type_name {
-                        self.resolve_type(annotation, &generic_names, *line, *col)
-                            .unwrap_or_else(|| self.types.error())
-                    } else {
-                        value_ty
-                    };
-                    self.unify(var_ty, value_ty, value_line, value_col);
-                    locals.insert(name.clone(), var_ty);
-                }
-                Stmt::Return(expr) => {
-                    let (return_line, return_col) =
-                        expr.as_ref().map_or((*line, *col), |expr| expr_location(expr, *line, *col));
-                    let result_ty = if let Some(expr) = expr {
-                        self.infer_expr(expr, &mut locals, &bounds, *line, *col)
-                    } else {
-                        self.types.unit()
-                    };
-                    self.unify(info.return_type, result_ty, return_line, return_col);
-                }
-                Stmt::Expr(expr) => {
-                    self.infer_expr(expr, &mut locals, &bounds, *line, *col);
-                }
-                Stmt::FnDecl { .. } | Stmt::TraitDecl { .. } | Stmt::ImplDecl { .. }
-                | Stmt::StructDecl { .. } | Stmt::EnumDecl { .. } => {}
-            }
+            self.check_stmt(inner, &mut locals, &bounds, &generic_names, *line, *col);
         }
+    }
+
+    fn check_stmt(
+        &mut self,
+        stmt: &Stmt,
+        locals: &mut HashMap<String, TyId>,
+        bounds: &[Vec<String>],
+        generic_names: &[String],
+        line: usize,
+        col: usize,
+    ) {
+        match stmt {
+            Stmt::VarDecl {
+                name,
+                type_name,
+                value,
+            } => {
+                let (value_line, value_col) = expr_location(value, line, col);
+                let value_ty = self.infer_expr(value, locals, bounds, line, col);
+                let var_ty = type_name
+                    .as_deref()
+                    .and_then(|annotation| self.resolve_type(annotation, generic_names, line, col))
+                    .unwrap_or(value_ty);
+                self.unify(var_ty, value_ty, value_line, value_col);
+                locals.insert(name.clone(), var_ty);
+            }
+            Stmt::Return(expr) => {
+                let (return_line, return_col) =
+                    expr.as_ref().map_or((line, col), |expr| expr_location(expr, line, col));
+                let result_ty = if let Some(expr) = expr {
+                    self.infer_expr(expr, locals, bounds, line, col)
+                } else {
+                    self.types.unit()
+                };
+                if self.contains_closure_type(result_ty) {
+                    self.diagnostics.push(Diagnostic::new(
+                        return_line,
+                        return_col,
+                        "returning a closure is not supported because captures must not outlive their scope",
+                    ));
+                }
+                if let Some(expected) = self.current_return {
+                    self.unify(expected, result_ty, return_line, return_col);
+                }
+            }
+            Stmt::Expr(expr) => {
+                self.infer_expr(expr, locals, bounds, line, col);
+            }
+            Stmt::If {
+                condition,
+                then_body,
+                else_body,
+                ..
+            } => {
+                let condition_ty = self.infer_expr(condition, locals, bounds, line, col);
+                let bool_ty = self.types.intern(Type::Bool);
+                self.unify(condition_ty, bool_ty, line, col);
+                self.check_scoped_stmts(then_body, locals, bounds, generic_names, line, col);
+                self.check_scoped_stmts(else_body, locals, bounds, generic_names, line, col);
+            }
+            Stmt::IfLet {
+                pattern,
+                value,
+                then_body,
+                else_body,
+                ..
+            } => {
+                let value_ty = self.infer_expr(value, locals, bounds, line, col);
+                let mut branch = locals.clone();
+                self.check_pattern(pattern, value_ty, &mut branch, line, col);
+                self.check_scoped_stmts(then_body, &branch, bounds, generic_names, line, col);
+                self.check_scoped_stmts(else_body, locals, bounds, generic_names, line, col);
+            }
+            Stmt::While {
+                label,
+                condition,
+                body,
+                ..
+            } => {
+                let condition_ty = self.infer_expr(condition, locals, bounds, line, col);
+                let bool_ty = self.types.intern(Type::Bool);
+                self.unify(condition_ty, bool_ty, line, col);
+                self.loop_stack.push(LoopContext {
+                    label: label.clone(),
+                    accepts_value: false,
+                    is_loop: true,
+                    result_type: None,
+                });
+                self.check_scoped_stmts(body, locals, bounds, generic_names, line, col);
+                self.loop_stack.pop();
+            }
+            Stmt::Loop { label, body, .. } => {
+                self.loop_stack.push(LoopContext {
+                    label: label.clone(),
+                    accepts_value: true,
+                    is_loop: true,
+                    result_type: None,
+                });
+                self.check_scoped_stmts(body, locals, bounds, generic_names, line, col);
+                self.loop_stack.pop();
+            }
+            Stmt::For {
+                label,
+                binding,
+                iterator,
+                body,
+                ..
+            } => {
+                let iterator_ty = self.infer_expr(iterator, locals, bounds, line, col);
+                let element_ty = match unlocated_expr(iterator) {
+                    Expr::Range { start, end, .. } => {
+                        let start_ty = self.infer_expr(start, locals, bounds, line, col);
+                        let end_ty = self.infer_expr(end, locals, bounds, line, col);
+                        let int_ty = self.types.intern(Type::I64);
+                        self.unify(start_ty, int_ty, line, col);
+                        self.unify(end_ty, int_ty, line, col);
+                        self.types.intern(Type::I64)
+                    }
+                    _ => {
+                        self.diagnostics.push(Diagnostic::new(
+                            line,
+                            col,
+                            "for loops currently require an integer range iterator",
+                        ));
+                        iterator_ty
+                    }
+                };
+                let mut loop_locals = locals.clone();
+                loop_locals.insert(binding.clone(), element_ty);
+                self.loop_stack.push(LoopContext {
+                    label: label.clone(),
+                    accepts_value: false,
+                    is_loop: true,
+                    result_type: None,
+                });
+                self.check_scoped_stmts(body, &loop_locals, bounds, generic_names, line, col);
+                self.loop_stack.pop();
+            }
+            Stmt::Break {
+                label, value, line, col,
+            } => {
+                let target = self.break_target(label.as_deref());
+                if let Some(index) = target {
+                    if let Some(value) = value {
+                        let value_ty = self.infer_expr(value, locals, bounds, *line, *col);
+                        if !self.loop_stack[index].accepts_value {
+                            self.diagnostics.push(Diagnostic::new(
+                                *line,
+                                *col,
+                                "this loop does not accept a break value",
+                            ));
+                        } else if let Some(expected) = self.loop_stack[index].result_type {
+                            self.unify(expected, value_ty, *line, *col);
+                        } else {
+                            self.loop_stack[index].result_type = Some(value_ty);
+                        }
+                    }
+                } else {
+                    self.diagnostics.push(Diagnostic::new(
+                        *line,
+                        *col,
+                        "break is not inside a matching loop or labeled block",
+                    ));
+                }
+            }
+            Stmt::Continue { label, line, col } => {
+                if self.continue_target(label.as_deref()).is_none() {
+                    self.diagnostics.push(Diagnostic::new(
+                        *line,
+                        *col,
+                        "continue is not inside a matching loop",
+                    ));
+                }
+            }
+            Stmt::Block {
+                label,
+                body,
+                line,
+                col,
+            } => {
+                if let Some(label) = label {
+                    self.loop_stack.push(LoopContext {
+                        label: Some(label.clone()),
+                        accepts_value: true,
+                        is_loop: false,
+                        result_type: None,
+                    });
+                }
+                self.check_scoped_stmts(body, locals, bounds, generic_names, *line, *col);
+                if label.is_some() {
+                    self.loop_stack.pop();
+                }
+            }
+            Stmt::FnDecl { .. }
+            | Stmt::TraitDecl { .. }
+            | Stmt::ImplDecl { .. }
+            | Stmt::StructDecl { .. }
+            | Stmt::EnumDecl { .. } => {}
+        }
+    }
+
+    fn check_scoped_stmts(
+        &mut self,
+        stmts: &[Stmt],
+        locals: &HashMap<String, TyId>,
+        bounds: &[Vec<String>],
+        generic_names: &[String],
+        line: usize,
+        col: usize,
+    ) {
+        let mut scoped = locals.clone();
+        for stmt in stmts {
+            self.check_stmt(stmt, &mut scoped, bounds, generic_names, line, col);
+        }
+    }
+
+    fn break_target(&self, label: Option<&str>) -> Option<usize> {
+        self.loop_stack.iter().rposition(|context| match label {
+            Some(label) => context.label.as_deref() == Some(label),
+            None => context.is_loop,
+        })
+    }
+
+    fn continue_target(&self, label: Option<&str>) -> Option<usize> {
+        self.loop_stack.iter().rposition(|context| {
+            context.is_loop
+                && label.map_or(true, |label| context.label.as_deref() == Some(label))
+        })
     }
 
     fn infer_expr(
@@ -492,14 +704,83 @@ impl<'a> Checker<'a> {
                 let left_ty = self.infer_expr(left, locals, bounds, line, col);
                 let right_ty = self.infer_expr(right, locals, bounds, line, col);
                 self.unify(left_ty, right_ty, line, col);
-                let trait_name = match op {
-                    BinOp::Add => "Add",
-                    BinOp::Sub => "Sub",
-                    BinOp::Mul => "Mul",
-                    BinOp::Div => "Div",
+                match op {
+                    BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div => {
+                        let trait_name = match op {
+                            BinOp::Add => "Add",
+                            BinOp::Sub => "Sub",
+                            BinOp::Mul => "Mul",
+                            BinOp::Div => "Div",
+                            _ => unreachable!(),
+                        };
+                        self.require_trait(left_ty, trait_name, bounds, line, col);
+                        left_ty
+                    }
+                    BinOp::And | BinOp::Or => {
+                        let bool_ty = self.types.intern(Type::Bool);
+                        self.unify(left_ty, bool_ty, line, col);
+                        bool_ty
+                    }
+                    BinOp::Eq | BinOp::NotEq => self.types.intern(Type::Bool),
+                    BinOp::Less | BinOp::LessEq | BinOp::Greater | BinOp::GreaterEq => {
+                        self.require_trait(left_ty, "Ord", bounds, line, col);
+                        self.types.intern(Type::Bool)
+                    }
+                }
+            }
+            Expr::Range { start, end, .. } => {
+                let start_ty = self.infer_expr(start, locals, bounds, line, col);
+                let end_ty = self.infer_expr(end, locals, bounds, line, col);
+                self.unify(start_ty, end_ty, line, col);
+                let int_ty = self.types.intern(Type::I64);
+                self.unify(start_ty, int_ty, line, col);
+                int_ty
+            }
+            Expr::Tuple(items) => {
+                let item_types = items
+                    .iter()
+                    .map(|item| self.infer_expr(item, locals, bounds, line, col))
+                    .collect();
+                self.types.intern(Type::Tuple(item_types))
+            }
+            Expr::Match { scrutinee, arms } => {
+                self.check_match_expr(scrutinee, arms, locals, bounds, line, col)
+            }
+            Expr::Closure {
+                params,
+                body,
+                move_capture,
+            } => {
+                let mut closure_locals = locals.clone();
+                let param_types = params
+                    .iter()
+                    .map(|param| {
+                        let ty = param
+                            .type_name
+                            .as_deref()
+                            .and_then(|type_name| self.resolve_type(type_name, &[], line, col))
+                            .unwrap_or_else(|| self.fresh_var());
+                        closure_locals.insert(param.name.clone(), ty);
+                        ty
+                    })
+                    .collect::<Vec<_>>();
+                let closure_index = self.next_closure;
+                self.next_closure += 1;
+                let mode = if *move_capture {
+                    crate::closures::CaptureMode::Move
+                } else {
+                    crate::closures::CaptureMode::ByReference
                 };
-                self.require_trait(left_ty, trait_name, bounds, line, col);
-                left_ty
+                let _closure = crate::closures::analyze_closure_with_mode(
+                    &self.current_function,
+                    closure_index,
+                    params,
+                    body,
+                    &closure_locals,
+                    mode,
+                );
+                let return_ty = self.infer_expr(body, &mut closure_locals, bounds, line, col);
+                self.types.intern(Type::Fn(param_types, return_ty))
             }
             Expr::Try(inner) => {
                 let result_type = self.infer_expr(inner, locals, bounds, line, col);
@@ -584,6 +865,34 @@ impl<'a> Checker<'a> {
                         return self.types.error();
                     }
                     _ => {}
+                }
+                if let Some(callee_ty) = locals.get(callee).copied() {
+                    let callee_ty = self.resolve_ty(callee_ty);
+                    if let Type::Fn(params, result) = self.types.get(callee_ty).clone() {
+                        if params.len() != arg_types.len() {
+                            self.diagnostics.push(Diagnostic::new(
+                                line,
+                                col,
+                                format!(
+                                    "closure '{}' expects {} arguments, found {}",
+                                    callee,
+                                    params.len(),
+                                    arg_types.len()
+                                ),
+                            ));
+                            return self.types.error();
+                        }
+                        for (expected, actual) in params.into_iter().zip(arg_types) {
+                            self.unify(expected, actual, line, col);
+                        }
+                        return result;
+                    }
+                    self.diagnostics.push(Diagnostic::new(
+                        line,
+                        col,
+                        format!("value '{}' is not callable", callee),
+                    ));
+                    return self.types.error();
                 }
                 if let Some((generics, fields)) = self.structs.get(callee).cloned() {
                     if fields.len() != arg_types.len() {
@@ -690,6 +999,312 @@ impl<'a> Checker<'a> {
         }
     }
 
+    fn check_match_expr(
+        &mut self,
+        scrutinee: &Expr,
+        arms: &[MatchArm],
+        locals: &mut HashMap<String, TyId>,
+        bounds: &[Vec<String>],
+        line: usize,
+        col: usize,
+    ) -> TyId {
+        let scrutinee_ty = self.infer_expr(scrutinee, locals, bounds, line, col);
+        let variants = self.variant_names(scrutinee_ty);
+        let resolved_scrutinee = self.resolve_ty(scrutinee_ty);
+        let type_name = self.types.display(resolved_scrutinee);
+        let (pattern_diagnostics, exhaustive) =
+            crate::patterns::check_match(&variants, arms);
+        for diagnostic in pattern_diagnostics {
+            let arm = &arms[diagnostic.arm_index];
+            self.diagnostics.push(Diagnostic::new(
+                arm.line,
+                arm.col,
+                diagnostic.message,
+            ));
+        }
+        if !exhaustive {
+            let (arm_line, arm_col) = arms.last().map_or((line, col), |arm| (arm.line, arm.col));
+            self.diagnostics.push(Diagnostic::new(
+                arm_line,
+                arm_col,
+                format!("non-exhaustive match for '{}'", type_name),
+            ));
+        }
+
+        let result_ty = self.fresh_var();
+        for arm in arms {
+            let mut arm_locals = locals.clone();
+            self.check_pattern(&arm.pattern, scrutinee_ty, &mut arm_locals, arm.line, arm.col);
+            if let Some(guard) = &arm.guard {
+                let guard_ty = self.infer_expr(guard, &mut arm_locals, bounds, arm.line, arm.col);
+                let bool_ty = self.types.intern(Type::Bool);
+                self.unify(guard_ty, bool_ty, arm.line, arm.col);
+            }
+            let body_ty = self.infer_expr(&arm.body, &mut arm_locals, bounds, arm.line, arm.col);
+            self.unify(result_ty, body_ty, arm.line, arm.col);
+        }
+        result_ty
+    }
+
+    fn variant_names(&self, ty: TyId) -> Vec<String> {
+        let Type::Enum(def_id, _) = self.types.get(ty) else {
+            return Vec::new();
+        };
+        let Some(enum_name) = self.types.name_of(*def_id) else {
+            return Vec::new();
+        };
+        match enum_name {
+            "Option" => vec!["Some".into(), "None".into()],
+            "Result" => vec!["Ok".into(), "Err".into()],
+            name => self
+                .program
+                .statements
+                .iter()
+                .find_map(|stmt| match stmt {
+                    Stmt::EnumDecl {
+                        name: declared,
+                        variants,
+                        ..
+                    } if declared == name => {
+                        Some(variants.iter().map(|variant| variant.name.clone()).collect())
+                    }
+
+                    _ => None,
+                })
+                .unwrap_or_default(),
+        }
+    }
+
+    fn contains_closure_type(&mut self, ty: TyId) -> bool {
+        let resolved = self.resolve_ty(ty);
+        match self.types.get(resolved).clone() {
+            Type::Fn(_, _) => true,
+            Type::Enum(_, args) | Type::Struct(_, args) | Type::Tuple(args) => args
+                .into_iter()
+                .any(|arg| self.contains_closure_type(arg)),
+            _ => false,
+        }
+    }
+
+    fn check_pattern(
+        &mut self,
+        pattern: &Pattern,
+        expected: TyId,
+        locals: &mut HashMap<String, TyId>,
+        line: usize,
+        col: usize,
+    ) {
+        match pattern {
+            Pattern::Wildcard => {}
+            Pattern::Binding(name) => {
+                locals.insert(name.clone(), expected);
+            }
+            Pattern::Int(_) => {
+                let int_ty = self.types.intern(Type::I64);
+                self.unify(expected, int_ty, line, col);
+            }
+            Pattern::Str(_) => {
+                let str_ty = self.types.intern(Type::Str);
+                self.unify(expected, str_ty, line, col);
+            }
+            Pattern::Bool(_) => {
+                let bool_ty = self.types.intern(Type::Bool);
+                self.unify(expected, bool_ty, line, col);
+            }
+            Pattern::Range { .. } => {
+                let int_ty = self.types.intern(Type::I64);
+                self.unify(expected, int_ty, line, col);
+            }
+            Pattern::Or(patterns) => {
+                let mut first_bindings: Option<HashMap<String, TyId>> = None;
+                for pattern in patterns {
+                    let mut alternative = locals.clone();
+                    self.check_pattern(pattern, expected, &mut alternative, line, col);
+                    let names = alternative
+                        .iter()
+                        .filter(|(name, _)| !locals.contains_key(*name))
+                        .map(|(name, ty)| (name.clone(), *ty))
+                        .collect::<HashMap<_, _>>();
+                    if let Some(previous) = &mut first_bindings {
+                        if previous.keys().collect::<std::collections::HashSet<_>>()
+                            != names.keys().collect::<std::collections::HashSet<_>>()
+                        {
+                            self.diagnostics.push(Diagnostic::new(
+                                line,
+                                col,
+                                "all alternatives in an or-pattern must bind the same names",
+                            ));
+                        } else {
+                            for (name, ty) in &names {
+                                if let Some(expected_ty) = previous.get(name).copied() {
+                                    self.unify(expected_ty, *ty, line, col);
+                                }
+                            }
+                        }
+                    } else {
+                        first_bindings = Some(names);
+                    }
+                }
+                if let Some(bindings) = first_bindings {
+                    locals.extend(bindings);
+                }
+            }
+            Pattern::Variant { name, fields } => {
+                let Type::Enum(def_id, type_args) = self.types.get(expected).clone() else {
+                    self.diagnostics.push(Diagnostic::new(
+                        line,
+                        col,
+                        format!("variant pattern '{}' requires an enum value", name),
+                    ));
+                    return;
+                };
+                let Some(enum_name) = self.types.name_of(def_id).map(str::to_string) else {
+                    return;
+                };
+                let (generic_params, field_types) = match (enum_name.as_str(), name.as_str()) {
+                    ("Option", "Some") => (vec![], vec!["$0".to_string()]),
+                    ("Option", "None") => (vec![], vec![]),
+                    ("Result", "Ok") => (vec![], vec!["$0".to_string()]),
+                    ("Result", "Err") => (vec![], vec!["$1".to_string()]),
+                    ("Option" | "Result", _) => {
+                        self.diagnostics.push(Diagnostic::new(
+                            line,
+                            col,
+                            format!("unknown variant '{}' for {}", name, enum_name),
+                        ));
+                        return;
+                    }
+                    _ => match self.enum_variants.get(name).cloned() {
+                        Some((owner, generics, field_types)) if owner == enum_name => {
+                            (generics, field_types)
+                        }
+                        _ => {
+                            self.diagnostics.push(Diagnostic::new(
+                                line,
+                                col,
+                                format!("unknown variant '{}' for {}", name, enum_name),
+                            ));
+                            return;
+                        }
+                    },
+                };
+                if field_types.len() != fields.len() {
+                    self.diagnostics.push(Diagnostic::new(
+                        line,
+                        col,
+                        format!(
+                            "variant '{}' expects {} pattern fields, found {}",
+                            name,
+                            field_types.len(),
+                            fields.len()
+                        ),
+                    ));
+                    return;
+                }
+                for (index, (field_type, pattern)) in
+                    field_types.iter().zip(fields).enumerate()
+                {
+                    let field_ty = if field_type.starts_with('$') {
+                        let type_index = field_type[1..].parse::<usize>().unwrap_or(0);
+                        type_args
+                            .get(type_index)
+                            .copied()
+                            .unwrap_or_else(|| self.types.error())
+                    } else {
+                        let generic_names = generic_names(&generic_params);
+                        let field_ty = self.resolve_type(field_type, &generic_names, line, col);
+                        let substitutions = generic_params
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(index, _)| {
+                                type_args.get(index).copied().map(|ty| (index as u32, ty))
+                            })
+                            .collect::<HashMap<_, _>>();
+                        field_ty
+                            .map(|ty| self.instantiate(ty, &substitutions))
+                            .unwrap_or_else(|| self.types.error())
+                    };
+                    let _ = index;
+                    self.check_pattern(pattern, field_ty, locals, line, col);
+                }
+            }
+            Pattern::Struct { name, fields } => {
+                let Some((generics, struct_fields)) = self.structs.get(name).cloned() else {
+                    self.diagnostics.push(Diagnostic::new(
+                        line,
+                        col,
+                        format!("unknown struct pattern '{}'", name),
+                    ));
+                    return;
+                };
+                let Type::Struct(def_id, type_args) = self.types.get(expected).clone() else {
+                    self.diagnostics.push(Diagnostic::new(
+                        line,
+                        col,
+                        format!("struct pattern '{}' requires a struct value", name),
+                    ));
+                    return;
+                };
+                if self.types.definition_id(name) != Some(def_id) {
+                    self.diagnostics.push(Diagnostic::new(
+                        line,
+                        col,
+                        format!("struct pattern '{}' does not match the scrutinee type", name),
+                    ));
+                    return;
+                }
+                for (field_name, pattern) in fields {
+                    let Some(field) = struct_fields.iter().find(|field| &field.name == field_name)
+                    else {
+                        self.diagnostics.push(Diagnostic::new(
+                            line,
+                            col,
+                            format!("unknown field '{}' in pattern for {}", field_name, name),
+                        ));
+                        continue;
+                    };
+                    let names = generic_names(&generics);
+                    if let Some(field_ty) = self.resolve_type(&field.type_name, &names, line, col) {
+                        let substitutions = generics
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(index, _)| {
+                                type_args.get(index).copied().map(|ty| (index as u32, ty))
+                            })
+                            .collect::<HashMap<_, _>>();
+                        let field_ty = self.instantiate(field_ty, &substitutions);
+                        self.check_pattern(pattern, field_ty, locals, line, col);
+                    }
+                }
+            }
+            Pattern::Tuple(patterns) => {
+                let Type::Tuple(item_types) = self.types.get(expected).clone() else {
+                    self.diagnostics.push(Diagnostic::new(
+                        line,
+                        col,
+                        "tuple pattern requires a tuple value",
+                    ));
+                    return;
+                };
+                if patterns.len() != item_types.len() {
+                    self.diagnostics.push(Diagnostic::new(
+                        line,
+                        col,
+                        format!(
+                            "tuple pattern expects {} fields, found {}",
+                            item_types.len(),
+                            patterns.len()
+                        ),
+                    ));
+                    return;
+                }
+                for (pattern, ty) in patterns.iter().zip(item_types) {
+                    self.check_pattern(pattern, ty, locals, line, col);
+                }
+            }
+        }
+    }
+
     fn instantiate(&mut self, ty: TyId, generic_substitutions: &HashMap<u32, TyId>) -> TyId {
         match self.types.get(ty).clone() {
             Type::GenericParam(index) => generic_substitutions
@@ -710,6 +1325,13 @@ impl<'a> Checker<'a> {
                     .map(|arg| self.instantiate(arg, generic_substitutions))
                     .collect();
                 self.types.intern(Type::Enum(def, args))
+            }
+            Type::Tuple(items) => {
+                let items = items
+                    .into_iter()
+                    .map(|item| self.instantiate(item, generic_substitutions))
+                    .collect();
+                self.types.intern(Type::Tuple(items))
             }
             other => self.types.intern(other),
         }
@@ -835,6 +1457,13 @@ impl<'a> Checker<'a> {
                 }
                 self.unify(left_ret, right_ret, line, col);
             }
+            (Type::Tuple(left_items), Type::Tuple(right_items))
+                if left_items.len() == right_items.len() =>
+            {
+                for (left_item, right_item) in left_items.into_iter().zip(right_items) {
+                    self.unify(left_item, right_item, line, col);
+                }
+            }
             _ => self.diagnostics.push(Diagnostic::new(
                 line,
                 col,
@@ -887,10 +1516,17 @@ fn expr_location(expr: &Expr, fallback_line: usize, fallback_col: usize) -> (usi
     }
 }
 
+fn unlocated_expr(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Located { expr, .. } => unlocated_expr(expr),
+        other => other,
+    }
+}
+
 fn numeric_type(ty: &Type) -> bool {
     matches!(ty, Type::I32 | Type::I64 | Type::F32 | Type::F64)
 }
 
 fn builtin_numeric_trait(name: &str) -> bool {
-    matches!(name, "Add" | "Sub" | "Mul" | "Div")
+    matches!(name, "Add" | "Sub" | "Mul" | "Div" | "Ord")
 }

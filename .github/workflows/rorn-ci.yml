@@ -73,6 +73,11 @@ jobs:
           ROOT="${{ steps.root.outputs.dir }}"
           bash "$ROOT/scripts/build_phase.sh" --all
 
+      - name: Verify Phase 34 control flow, closures, and pattern matching
+        run: |
+          ROOT="${{ steps.root.outputs.dir }}"
+          bash "$ROOT/scripts/build_phase.sh" --phase 34
+
       - name: Offline Rust check (skip gracefully if toolchain/cache unavailable)
         run: |
           ROOT="${{ steps.root.outputs.dir }}"

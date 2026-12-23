@@ -15,8 +15,8 @@ usage() {
 Usage: ./scripts/build_phase.sh [OPTIONS]
 
 Options:
-  --all             Verify Phases 1 through 33 (default)
-  --phase <1-33>    Verify a single phase (1..33)
+  --all             Verify Phases 1 through 34 (default)
+  --phase <1-34>    Verify a single phase (1..34)
   --check-only      Run file, syntax, schema, and ABI checks without executing Cargo builds/tests
   --offline-cargo   Force offline workspace Cargo test run (when cargo is available)
   --list            Print supported phases and exit
@@ -59,6 +59,7 @@ list_phases() {
 31  Offline Self-Host Compiler Smoke, .ror Byte-Budget & Artifact Matrix
 32  Final Offline CI/Script Lock, Live Rust Tests & v1.0.0 Readiness
 33  Type System, Generics, Traits & Built-in Option/Result
+34  Control Flow, Closures, Pattern Matching & Iteration
 EOF
 }
 
@@ -72,16 +73,16 @@ while [[ $# -gt 0 ]]; do
     --phase)
       shift
       if [[ $# -eq 0 ]]; then
-        echo "ERROR: --phase requires an integer from 1 to 33" >&2
+        echo "ERROR: --phase requires an integer from 1 to 34" >&2
         exit 1
       fi
       case "$1" in
-        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33)
+        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34)
           MODE="single"
           SELECTED_PHASE="$1"
           ;;
         *)
-          echo "ERROR: invalid phase '$1' (expected 1..33)" >&2
+          echo "ERROR: invalid phase '$1' (expected 1..34)" >&2
           exit 1
           ;;
       esac
@@ -721,6 +722,26 @@ run_phase_33() {
   bash tests/typecheck/verify_typecheck.sh
 }
 
+run_phase_34() {
+  echo "==> Phase 34: Control Flow, Closures, Pattern Matching & Iteration"
+  require_files "phase34" \
+    "compiler/src/patterns.rs" \
+    "compiler/src/closures.rs" \
+    "tests/control_flow/verify_control_flow.sh" \
+    "tests/control_flow/pass/01_match_enums.ror" \
+    "tests/control_flow/pass/02_closures_captures.ror" \
+    "tests/control_flow/pass/03_iter_loops.ror" \
+    "tests/control_flow/pass/04_question_mark.ror" \
+    "tests/control_flow/pass/05_inline_closure.ror" \
+    "tests/control_flow/fail/01_non_exhaustive_match.ror" \
+    "tests/control_flow/fail/02_unreachable_arm.ror" \
+    "tests/control_flow/fail/03_bad_try_return_type.ror" \
+    "spec/control-flow.md"
+
+  bash -n tests/control_flow/verify_control_flow.sh
+  bash tests/control_flow/verify_control_flow.sh
+}
+
 run_phase() {
   case "$1" in
     1) check_phase_1 ;;
@@ -756,6 +777,7 @@ run_phase() {
     31) run_phase_31 ;;
     32) run_phase_32 ;;
     33) run_phase_33 ;;
+    34) run_phase_34 ;;
   esac
 }
 
@@ -780,7 +802,7 @@ run_offline_cargo_suite() {
 if [[ "${MODE}" == "single" ]]; then
   run_phase "${SELECTED_PHASE}"
 else
-  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33; do
+  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34; do
     run_phase "${p}"
   done
 fi

@@ -1,5 +1,6 @@
 use crate::ast::{
-    BinOp, EnumVariant, Expr, GenericParam, Param, Program, Stmt, StructField, TraitMethod,
+    BinOp, EnumVariant, Expr, GenericParam, MatchArm, Param, Pattern, Program, Stmt, StructField,
+    TraitMethod,
 };
 use crate::lexer::{Token, TokenKind};
 use std::fmt;
@@ -100,6 +101,11 @@ impl Parser {
     }
 
     fn parse_stmt(&mut self) -> Result<Stmt, ParseError> {
+        if let TokenKind::Label(label) = self.peek().kind.clone() {
+            let start = self.advance();
+            self.expect_punct(&TokenKind::Colon, ":")?;
+            return self.parse_labeled_stmt(label, start.line, start.col);
+        }
         match self.peek().kind {
             TokenKind::Fn => self.parse_fn_decl(),
             TokenKind::Trait => self.parse_trait_decl(),
@@ -108,8 +114,179 @@ impl Parser {
             TokenKind::Enum => self.parse_enum_decl(),
             TokenKind::Var => self.parse_var_decl(),
             TokenKind::Return => self.parse_return_stmt(),
+            TokenKind::If => self.parse_if_stmt(),
+            TokenKind::While => self.parse_while_stmt(None),
+            TokenKind::Loop => self.parse_loop_stmt(None),
+            TokenKind::For => self.parse_for_stmt(None),
+            TokenKind::Break => self.parse_break_stmt(),
+            TokenKind::Continue => self.parse_continue_stmt(),
             _ => self.parse_expr_stmt(),
         }
+    }
+
+    fn parse_labeled_stmt(
+        &mut self,
+        label: String,
+        line: usize,
+        col: usize,
+    ) -> Result<Stmt, ParseError> {
+        match self.peek().kind {
+            TokenKind::Loop => self.parse_loop_stmt(Some((label, line, col))),
+            TokenKind::While => self.parse_while_stmt(Some((label, line, col))),
+            TokenKind::For => self.parse_for_stmt(Some((label, line, col))),
+            TokenKind::LBrace => Ok(Stmt::Block {
+                label: Some(label),
+                body: self.parse_block()?,
+                line,
+                col,
+            }),
+            _ => Err(self.error_here("a label must precede a loop or block")),
+        }
+    }
+
+    fn parse_if_stmt(&mut self) -> Result<Stmt, ParseError> {
+        let start = self.advance();
+        if self.peek().kind == TokenKind::Let {
+            self.advance();
+            let pattern = self.parse_pattern()?;
+            self.expect_punct(&TokenKind::Equal, "=")?;
+            let value = self.parse_expr()?;
+            let then_body = self.parse_block()?;
+            let else_body = if self.peek().kind == TokenKind::Else {
+                self.advance();
+                self.parse_block()?
+            } else {
+                Vec::new()
+            };
+            return Ok(Stmt::IfLet {
+                pattern,
+                value,
+                then_body,
+                else_body,
+                line: start.line,
+                col: start.col,
+            });
+        }
+        let condition = self.parse_expr()?;
+        let then_body = self.parse_block()?;
+        let else_body = if self.peek().kind == TokenKind::Else {
+            self.advance();
+            if self.peek().kind == TokenKind::If {
+                vec![self.parse_if_stmt()?]
+            } else {
+                self.parse_block()?
+            }
+        } else {
+            Vec::new()
+        };
+        Ok(Stmt::If {
+            condition,
+            then_body,
+            else_body,
+            line: start.line,
+            col: start.col,
+        })
+    }
+
+    fn parse_while_stmt(
+        &mut self,
+        label: Option<(String, usize, usize)>,
+    ) -> Result<Stmt, ParseError> {
+        let start = self.advance();
+        let condition = self.parse_expr()?;
+        let body = self.parse_block()?;
+        let (label, line, col) =
+            label.map_or((None, start.line, start.col), |(name, line, col)| {
+                (Some(name), line, col)
+            });
+        Ok(Stmt::While {
+            label,
+            condition,
+            body,
+            line,
+            col,
+        })
+    }
+
+    fn parse_loop_stmt(
+        &mut self,
+        label: Option<(String, usize, usize)>,
+    ) -> Result<Stmt, ParseError> {
+        let start = self.advance();
+        let body = self.parse_block()?;
+        let (label, line, col) =
+            label.map_or((None, start.line, start.col), |(name, line, col)| {
+                (Some(name), line, col)
+            });
+        Ok(Stmt::Loop {
+            label,
+            body,
+            line,
+            col,
+        })
+    }
+
+    fn parse_for_stmt(
+        &mut self,
+        label: Option<(String, usize, usize)>,
+    ) -> Result<Stmt, ParseError> {
+        let start = self.advance();
+        let binding = self.expect_ident("for-loop binding")?;
+        self.expect_punct(&TokenKind::In, "in")?;
+        let iterator = self.parse_expr()?;
+        let body = self.parse_block()?;
+        let (label, line, col) =
+            label.map_or((None, start.line, start.col), |(name, line, col)| {
+                (Some(name), line, col)
+            });
+        Ok(Stmt::For {
+            label,
+            binding,
+            iterator,
+            body,
+            line,
+            col,
+        })
+    }
+
+    fn parse_break_stmt(&mut self) -> Result<Stmt, ParseError> {
+        let start = self.advance();
+        let label = match self.peek().kind.clone() {
+            TokenKind::Label(name) => {
+                self.advance();
+                Some(name)
+            }
+            _ => None,
+        };
+        let value = if self.peek().kind == TokenKind::Semicolon {
+            None
+        } else {
+            Some(self.parse_expr()?)
+        };
+        self.expect_punct(&TokenKind::Semicolon, ";")?;
+        Ok(Stmt::Break {
+            label,
+            value,
+            line: start.line,
+            col: start.col,
+        })
+    }
+
+    fn parse_continue_stmt(&mut self) -> Result<Stmt, ParseError> {
+        let start = self.advance();
+        let label = match self.peek().kind.clone() {
+            TokenKind::Label(name) => {
+                self.advance();
+                Some(name)
+            }
+            _ => None,
+        };
+        self.expect_punct(&TokenKind::Semicolon, ";")?;
+        Ok(Stmt::Continue {
+            label,
+            line: start.line,
+            col: start.col,
+        })
     }
 
     fn parse_type(&mut self) -> Result<String, ParseError> {
@@ -415,7 +592,86 @@ impl Parser {
         Ok(Expr::Located {
             line: token.line,
             col: token.col,
-            expr: Box::new(self.parse_additive()?),
+            expr: Box::new(self.parse_logical_or()?),
+        })
+    }
+
+    fn parse_logical_or(&mut self) -> Result<Expr, ParseError> {
+        let mut left = self.parse_logical_and()?;
+        while self.peek().kind == TokenKind::OrOr {
+            self.advance();
+            left = Expr::Binary {
+                left: Box::new(left),
+                op: BinOp::Or,
+                right: Box::new(self.parse_logical_and()?),
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_logical_and(&mut self) -> Result<Expr, ParseError> {
+        let mut left = self.parse_equality()?;
+        while self.peek().kind == TokenKind::AndAnd {
+            self.advance();
+            left = Expr::Binary {
+                left: Box::new(left),
+                op: BinOp::And,
+                right: Box::new(self.parse_equality()?),
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_equality(&mut self) -> Result<Expr, ParseError> {
+        let mut left = self.parse_comparison()?;
+        loop {
+            let op = match self.peek().kind {
+                TokenKind::EqualEqual => BinOp::Eq,
+                TokenKind::BangEqual => BinOp::NotEq,
+                _ => break,
+            };
+            self.advance();
+            left = Expr::Binary {
+                left: Box::new(left),
+                op,
+                right: Box::new(self.parse_comparison()?),
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_comparison(&mut self) -> Result<Expr, ParseError> {
+        let mut left = self.parse_range()?;
+        loop {
+            let op = match self.peek().kind {
+                TokenKind::Less => BinOp::Less,
+                TokenKind::LessEq => BinOp::LessEq,
+                TokenKind::Greater => BinOp::Greater,
+                TokenKind::GreaterEq => BinOp::GreaterEq,
+                _ => break,
+            };
+            self.advance();
+            left = Expr::Binary {
+                left: Box::new(left),
+                op,
+                right: Box::new(self.parse_range()?),
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_range(&mut self) -> Result<Expr, ParseError> {
+        let start = self.parse_additive()?;
+        let inclusive = match self.peek().kind {
+            TokenKind::DotDot => false,
+            TokenKind::DotDotEq => true,
+            _ => return Ok(start),
+        };
+        self.advance();
+        Ok(Expr::Range {
+            start: Box::new(start),
+            end: Box::new(self.parse_additive()?),
+            inclusive,
         })
     }
 
@@ -469,6 +725,12 @@ impl Parser {
     fn parse_primary(&mut self) -> Result<Expr, ParseError> {
         let tok = self.peek().clone();
         match tok.kind {
+            TokenKind::Match => self.parse_match_expr(),
+            TokenKind::Pipe => self.parse_closure_expr(false),
+            TokenKind::Move => {
+                self.advance();
+                self.parse_closure_expr(true)
+            }
             TokenKind::Int(n) => {
                 self.advance();
                 Ok(Expr::Int(n))
@@ -509,12 +771,202 @@ impl Parser {
             }
             TokenKind::LParen => {
                 self.advance();
-                let expr = self.parse_expr()?;
+                let first = self.parse_expr()?;
+                if self.peek().kind == TokenKind::Comma {
+                    let mut items = vec![first];
+                    while self.peek().kind == TokenKind::Comma {
+                        self.advance();
+                        if self.peek().kind == TokenKind::RParen {
+                            break;
+                        }
+                        items.push(self.parse_expr()?);
+                    }
+                    self.expect_punct(&TokenKind::RParen, ")")?;
+                    return Ok(Expr::Tuple(items));
+                }
                 self.expect_punct(&TokenKind::RParen, ")")?;
-                Ok(expr)
+                Ok(first)
             }
             _ => Err(self.error_here(format!("expected expression, found {:?}", tok.kind))),
         }
+    }
+
+    fn parse_closure_expr(&mut self, move_capture: bool) -> Result<Expr, ParseError> {
+            self.expect_punct(&TokenKind::Pipe, "|")?;
+            let mut params = Vec::new();
+            while self.peek().kind != TokenKind::Pipe {
+                let name = self.expect_ident("closure parameter")?;
+                let type_name = if self.peek().kind == TokenKind::Colon {
+                    self.advance();
+                    Some(self.parse_type()?)
+                } else {
+                    None
+                };
+                params.push(Param { name, type_name });
+                if self.peek().kind == TokenKind::Comma {
+                    self.advance();
+                } else if self.peek().kind != TokenKind::Pipe {
+                    return Err(self.error_here("expected ',' or closing '|' in closure parameters"));
+                }
+            }
+            self.expect_punct(&TokenKind::Pipe, "|")?;
+            let body = self.parse_expr()?;
+            Ok(Expr::Closure {
+                params,
+                body: Box::new(body),
+                move_capture,
+            })
+        }
+
+    fn parse_match_expr(&mut self) -> Result<Expr, ParseError> {
+            self.advance();
+            let scrutinee = self.parse_expr()?;
+            self.expect_punct(&TokenKind::LBrace, "{")?;
+            let mut arms = Vec::new();
+            while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
+                let start = self.peek().clone();
+                let pattern = self.parse_pattern()?;
+                let guard = if self.peek().kind == TokenKind::If {
+                    self.advance();
+                    Some(self.parse_expr()?)
+                } else {
+                    None
+                };
+                self.expect_punct(&TokenKind::FatArrow, "=>")?;
+                let body = self.parse_expr()?;
+                arms.push(MatchArm {
+                    pattern,
+                    guard,
+                    body,
+                    line: start.line,
+                    col: start.col,
+                });
+                if self.peek().kind == TokenKind::Comma {
+                    self.advance();
+                } else if self.peek().kind != TokenKind::RBrace {
+                    return Err(self.error_here("expected ',' between match arms"));
+                }
+            }
+            self.expect_punct(&TokenKind::RBrace, "}")?;
+            if arms.is_empty() {
+                return Err(self.error_here("match expression requires at least one arm"));
+            }
+            Ok(Expr::Match {
+                scrutinee: Box::new(scrutinee),
+                arms,
+            })
+        }
+
+    fn parse_pattern(&mut self) -> Result<Pattern, ParseError> {
+            let mut first = self.parse_pattern_atom()?;
+            if matches!(self.peek().kind, TokenKind::DotDot | TokenKind::DotDotEq) {
+                let inclusive = self.peek().kind == TokenKind::DotDotEq;
+                if let Pattern::Int(start) = first {
+                    self.advance();
+                    let end_token = self.advance();
+                    let TokenKind::Int(end) = end_token.kind else {
+                        return Err(ParseError {
+                            line: end_token.line,
+                            col: end_token.col,
+                            message: "expected integer at end of range pattern".to_string(),
+                        });
+                    };
+                    first = Pattern::Range {
+                        start,
+                        end,
+                        inclusive,
+                    };
+                } else {
+                    return Err(self.error_here("range patterns must start with an integer literal"));
+                }
+            }
+            let mut alternatives = vec![first];
+            while self.peek().kind == TokenKind::Pipe {
+                self.advance();
+                alternatives.push(self.parse_pattern_atom()?);
+            }
+            Ok(if alternatives.len() == 1 {
+                alternatives.pop().unwrap()
+            } else {
+                Pattern::Or(alternatives)
+            })
+        }
+
+    fn parse_pattern_atom(&mut self) -> Result<Pattern, ParseError> {
+            let token = self.advance();
+            match token.kind {
+                TokenKind::Int(value) => Ok(Pattern::Int(value)),
+                TokenKind::Str(value) => Ok(Pattern::Str(value)),
+                TokenKind::Ident(name) if name == "_" => Ok(Pattern::Wildcard),
+                TokenKind::Ident(name) if name == "true" => Ok(Pattern::Bool(true)),
+                TokenKind::Ident(name) if name == "false" => Ok(Pattern::Bool(false)),
+                TokenKind::Ident(name) if self.peek().kind == TokenKind::LParen => {
+                    self.advance();
+                    let mut fields = Vec::new();
+                    if self.peek().kind != TokenKind::RParen {
+                        loop {
+                            fields.push(self.parse_pattern()?);
+                            if self.peek().kind == TokenKind::Comma {
+                                self.advance();
+                            } else {
+                                break;
+                            }
+                        }
+                    }
+                    self.expect_punct(&TokenKind::RParen, ")")?;
+                    Ok(Pattern::Variant { name, fields })
+                }
+                TokenKind::Ident(name) if self.peek().kind == TokenKind::LBrace => {
+                    self.advance();
+                    let mut fields = Vec::new();
+                    while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
+                        let field = self.expect_ident("struct pattern field")?;
+                        let pattern = if self.peek().kind == TokenKind::Colon {
+                            self.advance();
+                            self.parse_pattern()?
+                        } else {
+                            Pattern::Binding(field.clone())
+                        };
+                        fields.push((field, pattern));
+                        if self.peek().kind == TokenKind::Comma {
+                            self.advance();
+                        } else {
+                            break;
+                        }
+                    }
+                    self.expect_punct(&TokenKind::RBrace, "}")?;
+                    Ok(Pattern::Struct { name, fields })
+                }
+                TokenKind::Ident(name)
+                    if name.chars().next().is_some_and(char::is_uppercase) =>
+                {
+                    Ok(Pattern::Variant {
+                        name,
+                        fields: Vec::new(),
+                    })
+                }
+                TokenKind::Ident(name) => Ok(Pattern::Binding(name)),
+                TokenKind::LParen => {
+                    let mut items = Vec::new();
+                    if self.peek().kind != TokenKind::RParen {
+                        loop {
+                            items.push(self.parse_pattern()?);
+                            if self.peek().kind == TokenKind::Comma {
+                                self.advance();
+                            } else {
+                                break;
+                            }
+                        }
+                    }
+                    self.expect_punct(&TokenKind::RParen, ")")?;
+                    Ok(Pattern::Tuple(items))
+                }
+                _ => Err(ParseError {
+                    line: token.line,
+                    col: token.col,
+                    message: format!("expected pattern, found {:?}", token.kind),
+                }),
+            }
     }
 
     fn parse_call(&mut self, callee: String) -> Result<Expr, ParseError> {

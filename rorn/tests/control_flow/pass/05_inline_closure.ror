@@ -1,0 +1,8 @@
+f apply(function: Fn<i64, i64>, value: i64): i64 {
+  r function(value);
+}
+
+f main(): i64 {
+  v offset = 8;
+  r apply(|value| value + offset, 3);
+}

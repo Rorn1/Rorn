@@ -256,3 +256,11 @@ Verify against `runtime/targets/android/abis.md` and `tooling/packager/manifest_
 - [ ] Verify inference, deterministic generic specialization names, trait bounds and implementation signatures, function arity/type errors, and `Option<T>` / `Result<T, E>` including `?` propagation checks.
 - [ ] Run `cargo test --offline -p rorn_compiler` and confirm no third-party dependencies were introduced.
 - [ ] Confirm Phase 33 remains wired into the consolidated `scripts/build_phase.sh --all` and `.github/workflows/rorn-ci.yml`; do not add `phase33.yml` or `build_phase33.sh`.
+
+## 32. Phase 34: Control Flow, Closures & Pattern Matching
+
+- [ ] Run `./scripts/build_phase.sh --phase 34`; verify all positive fixtures pass and non-exhaustive/unreachable matches and invalid `?` propagation fail with line/column diagnostics and no panic.
+- [ ] Verify closure captures and lifted names are deterministic, `Fn<...>` context inference works, by-reference and `move` captures execute correctly, and returning closures are rejected to prevent dangling environments.
+- [ ] Verify enum, tuple, struct, OR, guarded and range patterns; range iteration; `if let`; loops; labels; `break`; and `continue` in the compiler/RIR/C smoke checks.
+- [ ] Run `cargo test --offline -p rorn_compiler` and confirm no third-party dependencies, runtime downloads, `.env`, or generated phase-specific workflow/runner files were added.
+- [ ] Confirm Phase 34 follows Phase 33 in unified `scripts/build_phase.sh --all` and the existing consolidated CI workflow.

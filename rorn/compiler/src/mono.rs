@@ -228,6 +228,25 @@ fn collect_calls(
             collect_calls(left, locals, functions, calls);
             collect_calls(right, locals, functions, calls);
         }
+        Expr::Range { start, end, .. } => {
+            collect_calls(start, locals, functions, calls);
+            collect_calls(end, locals, functions, calls);
+        }
+        Expr::Tuple(items) => {
+            for item in items {
+                collect_calls(item, locals, functions, calls);
+            }
+        }
+        Expr::Match { scrutinee, arms } => {
+            collect_calls(scrutinee, locals, functions, calls);
+            for arm in arms {
+                if let Some(guard) = &arm.guard {
+                    collect_calls(guard, locals, functions, calls);
+                }
+                collect_calls(&arm.body, locals, functions, calls);
+            }
+        }
+        Expr::Closure { body, .. } => collect_calls(body, locals, functions, calls),
         Expr::Try(inner) => collect_calls(inner, locals, functions, calls),
         Expr::Int(_) | Expr::Str(_) | Expr::Ident(_) => {}
     }
@@ -244,6 +263,12 @@ fn infer_expr_type(
         Expr::Str(_) => Some("str".into()),
         Expr::Ident(name) => locals.get(name).cloned(),
         Expr::Binary { left, .. } => infer_expr_type(left, locals, functions),
+        Expr::Range { .. } => Some("i64".into()),
+        Expr::Tuple(_) => Some("Tuple".into()),
+        Expr::Match { arms, .. } => arms
+            .first()
+            .and_then(|arm| infer_expr_type(&arm.body, locals, functions)),
+        Expr::Closure { .. } => Some("Fn".into()),
         Expr::Call { callee, args } => match callee.as_str() {
             "Some" => args
                 .first()

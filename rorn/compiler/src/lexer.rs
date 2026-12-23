@@ -12,6 +12,16 @@ pub enum TokenKind {
     Struct,
     Enum,
     Where,
+    Match,
+    If,
+    Else,
+    Loop,
+    While,
+    Break,
+    Continue,
+    In,
+    Let,
+    Move,
 
     // Identifiers and literals
     Ident(String),
@@ -35,6 +45,17 @@ pub enum TokenKind {
     Greater,   // >
     ColonColon, // ::
     Question,  // ?
+    FatArrow,  // =>
+    Pipe,      // |
+    DotDot,    // ..
+    DotDotEq,  // ..=
+    LessEq,    // <=
+    GreaterEq, // >=
+    EqualEqual, // ==
+    BangEqual, // !=
+    AndAnd,    // &&
+    OrOr,      // ||
+    Label(String), // 'name
 
     Eof,
 }
@@ -212,6 +233,16 @@ impl Lexer {
             "struct" => TokenKind::Struct,
             "enum" => TokenKind::Enum,
             "where" => TokenKind::Where,
+            "match" => TokenKind::Match,
+            "if" => TokenKind::If,
+            "else" => TokenKind::Else,
+            "loop" => TokenKind::Loop,
+            "while" => TokenKind::While,
+            "break" => TokenKind::Break,
+            "continue" => TokenKind::Continue,
+            "in" => TokenKind::In,
+            "let" => TokenKind::Let,
+            "move" => TokenKind::Move,
             _ => TokenKind::Ident(ident),
         }
     }
@@ -245,13 +276,70 @@ impl Lexer {
                 ':' => TokenKind::Colon,
                 ';' => TokenKind::Semicolon,
                 ',' => TokenKind::Comma,
+                '=' if self.peek() == Some('=') => {
+                    self.advance();
+                    TokenKind::EqualEqual
+                }
+                '=' if self.peek() == Some('>') => {
+                    self.advance();
+                    TokenKind::FatArrow
+                }
                 '=' => TokenKind::Equal,
+                '!' if self.peek() == Some('=') => {
+                    self.advance();
+                    TokenKind::BangEqual
+                }
+                '&' if self.peek() == Some('&') => {
+                    self.advance();
+                    TokenKind::AndAnd
+                }
+                '|' if self.peek() == Some('|') => {
+                    self.advance();
+                    TokenKind::OrOr
+                }
+                '|' => TokenKind::Pipe,
                 '+' => TokenKind::Plus,
                 '-' => TokenKind::Minus,
                 '*' => TokenKind::Star,
                 '/' => TokenKind::Slash,
+                '<' if self.peek() == Some('=') => {
+                    self.advance();
+                    TokenKind::LessEq
+                }
                 '<' => TokenKind::Less,
+                '>' if self.peek() == Some('=') => {
+                    self.advance();
+                    TokenKind::GreaterEq
+                }
                 '>' => TokenKind::Greater,
+                '.' if self.peek() == Some('.') => {
+                    self.advance();
+                    if self.peek() == Some('=') {
+                        self.advance();
+                        TokenKind::DotDotEq
+                    } else {
+                        TokenKind::DotDot
+                    }
+                }
+                '\'' => {
+                    let mut label = String::new();
+                    while let Some(next) = self.peek() {
+                        if next.is_ascii_alphanumeric() || next == '_' {
+                            label.push(next);
+                            self.advance();
+                        } else {
+                            break;
+                        }
+                    }
+                    if label.is_empty() {
+                        return Err(LexError {
+                            line,
+                            col,
+                            message: "expected label name after apostrophe".to_string(),
+                        });
+                    }
+                    TokenKind::Label(label)
+                }
                 '?' => TokenKind::Question,
                 '"' => TokenKind::Str(self.lex_string(line, col)?),
                 c if c.is_ascii_digit() => TokenKind::Int(self.lex_number(c, line, col)?),

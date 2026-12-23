@@ -1,0 +1,10 @@
+enum State {
+  Ready,
+  Waiting,
+}
+
+f incomplete(state: State): i64 {
+  r match state {
+    Ready => 1,
+  };
+}

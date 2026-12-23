@@ -70,7 +70,7 @@ All per-phase runners are consolidated into **one** unified script: `scripts/bui
 ```bash
 chmod +x scripts/build_phase.sh tests/e2e/run_e2e.sh
 
-# List all supported phases (1..33)
+# List all supported phases (1..34)
 ./scripts/build_phase.sh --list
 
 # Run all phases + offline workspace tests (default)
@@ -102,6 +102,18 @@ Run the offline pass/fail compiler gate with:
 ```
 
 The consolidated `tests/typecheck/verify_typecheck.sh` validates accepted/rejected `.ror` fixtures and runs `cargo test --offline -p rorn_compiler`; no phase-specific workflow or runner is added.
+
+## Phase 34 — Control Flow, Closures & Pattern Matching
+
+Phase 34 adds exhaustive enum/tuple/struct matching with guarded and OR patterns, `if let`, integer ranges, `while`/`loop`/`for`, labelled exits, typed `Option`/`Result` propagation, and lifted closures with deterministic capture environments. `Fn<Args..., Return>` supplies an expected closure signature. Closures borrow immutable locals by default; `move` captures values. Returning closures is rejected because this phase's C backend uses stack-lifetime environments.
+
+Run the offline gate with:
+
+```bash
+./scripts/build_phase.sh --phase 34
+```
+
+The consolidated `tests/control_flow/verify_control_flow.sh` checks positive and negative diagnostics, `RORI` output, generated C execution where available, and offline compiler tests. Phase 34 is included in `--all`; it adds no phase-specific workflow or runner.
 
 ## Phase 10 — Release Candidate `v1.0.0-rc1`
 

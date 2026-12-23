@@ -1,0 +1,8 @@
+f get_value(): Option<i64> {
+  r Some(7);
+}
+
+f propagate(): Option<i64> {
+  v value: i64 = get_value()?;
+  r Some(value);
+}

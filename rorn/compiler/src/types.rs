@@ -18,6 +18,7 @@ pub enum Type {
     Bytes,
     Struct(DefId, Vec<TyId>),
     Enum(DefId, Vec<TyId>),
+    Tuple(Vec<TyId>),
     Fn(Vec<TyId>, TyId),
     GenericParam(u32),
     InferVar(u32),
@@ -154,6 +155,11 @@ impl TypeStore {
             .iter()
             .map(|arg| self.parse_name(arg, generic_names))
             .collect::<Result<Vec<_>, _>>()?;
+        if base == "Fn" && !parsed_args.is_empty() {
+            let mut signature = parsed_args;
+            let return_type = signature.pop().unwrap();
+            return Ok(self.intern(Type::Fn(signature, return_type)));
+        }
         let Some((def_id, kind)) = self.definitions.get(base).copied() else {
             return Err(format!("unknown type '{}'", base));
         };
@@ -209,6 +215,14 @@ impl TypeStore {
                     .collect::<Vec<_>>()
                     .join(","),
                 self.display(*ret)
+            ),
+            Type::Tuple(items) => format!(
+                "({})",
+                items
+                    .iter()
+                    .map(|item| self.display(*item))
+                    .collect::<Vec<_>>()
+                    .join(",")
             ),
             Type::GenericParam(index) => format!("T{}", index),
             Type::InferVar(index) => format!("?{}", index),

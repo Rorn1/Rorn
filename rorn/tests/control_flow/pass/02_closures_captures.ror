@@ -1,0 +1,10 @@
+f apply(function: Fn<i64, i64>, value: i64): i64 {
+  r function(value);
+}
+
+f main(): i64 {
+  v offset = 40;
+  v by_reference = |value| value + offset;
+  v moved = move |value| value + offset;
+  r apply(by_reference, apply(moved, 2));
+}

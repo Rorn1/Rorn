@@ -18,6 +18,30 @@ pub const OP_RET: u8 = 0x08;
 pub const OP_MUL: u8 = 0x09;
 pub const OP_DIV: u8 = 0x0A;
 pub const OP_TRY: u8 = 0x0B;
+pub const OP_JUMP: u8 = 0x0C;
+pub const OP_JUMP_IF_FALSE: u8 = 0x0D;
+pub const OP_MATCH_TAG: u8 = 0x0E;
+pub const OP_MAKE_CLOSURE: u8 = 0x0F;
+pub const OP_RANGE: u8 = 0x10;
+pub const OP_EQ: u8 = 0x11;
+pub const OP_NE: u8 = 0x12;
+pub const OP_LT: u8 = 0x13;
+pub const OP_LE: u8 = 0x14;
+pub const OP_GT: u8 = 0x15;
+pub const OP_GE: u8 = 0x16;
+pub const OP_AND: u8 = 0x17;
+pub const OP_OR: u8 = 0x18;
+pub const OP_CLOSURE_BODY: u8 = 0x19;
+pub const OP_MAKE_TUPLE: u8 = 0x1A;
+pub const OP_MATCH_TUPLE: u8 = 0x1B;
+pub const OP_MATCH_FIELD: u8 = 0x1C;
+const JUMP_OPERAND_BYTES: usize = 10;
+
+struct ControlContext {
+    label: Option<String>,
+    continue_target: usize,
+    break_jumps: Vec<usize>,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IrHeader {
@@ -143,12 +167,24 @@ impl SymbolTable {
     }
 }
 
+#[derive(Clone)]
+struct ClosureBody {
+    name: String,
+    params: Vec<crate::ast::Param>,
+    body: Expr,
+    captures: Vec<(String, crate::closures::CaptureMode)>,
+}
+
 struct IrEncoder {
     symbols: SymbolTable,
     var_slots: HashMap<String, usize>,
     next_slot: usize,
     code: Vec<u8>,
     strip_debug: bool,
+    control_stack: Vec<ControlContext>,
+    closure_index: usize,
+    closure_bodies: Vec<ClosureBody>,
+    current_function: String,
 }
 
 impl IrEncoder {
@@ -159,6 +195,10 @@ impl IrEncoder {
             next_slot: 0,
             code: Vec::new(),
             strip_debug,
+            control_stack: Vec::new(),
+            closure_index: 0,
+            closure_bodies: Vec::new(),
+            current_function: String::new(),
         }
     }
 
@@ -177,13 +217,27 @@ impl IrEncoder {
 
     fn encode_stmt(&mut self, stmt: &Stmt) {
         match stmt {
-            Stmt::FnDecl { params, body, .. } => {
+            Stmt::FnDecl {
+                name,
+                params,
+                body,
+                ..
+            } => {
+                let previous_slots = std::mem::take(&mut self.var_slots);
+                let previous_next_slot = std::mem::replace(&mut self.next_slot, 0);
+                let previous_function =
+                    std::mem::replace(&mut self.current_function, name.clone());
+                let previous_closure_index = std::mem::replace(&mut self.closure_index, 0);
                 for param in params {
                     self.slot_for(&param.name);
                 }
                 for inner in body {
                     self.encode_stmt(inner);
                 }
+                self.var_slots = previous_slots;
+                self.next_slot = previous_next_slot;
+                self.current_function = previous_function;
+                self.closure_index = previous_closure_index;
             }
             Stmt::VarDecl { name, value, .. } => {
                 self.encode_expr(value);
@@ -198,6 +252,162 @@ impl IrEncoder {
                 self.code.push(OP_RET);
             }
             Stmt::Expr(expr) => self.encode_expr(expr),
+            Stmt::If {
+                condition,
+                then_body,
+                else_body,
+                ..
+            } => {
+                self.encode_expr(condition);
+                let false_jump = self.emit_jump(OP_JUMP_IF_FALSE);
+                for stmt in then_body {
+                    self.encode_stmt(stmt);
+                }
+                if else_body.is_empty() {
+                    let end = self.code.len();
+                    self.patch_jump(false_jump, end);
+                } else {
+                    let end_jump = self.emit_jump(OP_JUMP);
+                    let else_start = self.code.len();
+                    self.patch_jump(false_jump, else_start);
+                    for stmt in else_body {
+                        self.encode_stmt(stmt);
+                    }
+                    let end = self.code.len();
+                    self.patch_jump(end_jump, end);
+                }
+            }
+            Stmt::IfLet {
+                pattern,
+                value,
+                then_body,
+                else_body,
+                ..
+            } => {
+                self.encode_expr(value);
+                self.encode_pattern_test(pattern);
+                let false_jump = self.emit_jump(OP_JUMP_IF_FALSE);
+                for stmt in then_body {
+                    self.encode_stmt(stmt);
+                }
+                if else_body.is_empty() {
+                    let end = self.code.len();
+                    self.patch_jump(false_jump, end);
+                } else {
+                    let end_jump = self.emit_jump(OP_JUMP);
+                    let else_start = self.code.len();
+                    self.patch_jump(false_jump, else_start);
+                    for stmt in else_body {
+                        self.encode_stmt(stmt);
+                    }
+                    let end = self.code.len();
+                    self.patch_jump(end_jump, end);
+                }
+            }
+            Stmt::While {
+                label,
+                condition,
+                body,
+                ..
+            } => {
+                let start = self.code.len();
+                self.encode_expr(condition);
+                let exit_jump = self.emit_jump(OP_JUMP_IF_FALSE);
+                self.control_stack.push(ControlContext {
+                    label: label.clone(),
+                    continue_target: start,
+                    break_jumps: Vec::new(),
+                });
+                for stmt in body {
+                    self.encode_stmt(stmt);
+                }
+                let context = self.control_stack.pop().unwrap();
+                let back = self.emit_jump(OP_JUMP);
+                self.patch_jump(back, start);
+                let end = self.code.len();
+                self.patch_jump(exit_jump, end);
+                self.patch_breaks(context.break_jumps, end);
+            }
+            Stmt::Loop { label, body, .. } => {
+                let start = self.code.len();
+                self.control_stack.push(ControlContext {
+                    label: label.clone(),
+                    continue_target: start,
+                    break_jumps: Vec::new(),
+                });
+                for stmt in body {
+                    self.encode_stmt(stmt);
+                }
+                let context = self.control_stack.pop().unwrap();
+                let back = self.emit_jump(OP_JUMP);
+                self.patch_jump(back, start);
+                let end = self.code.len();
+                self.patch_breaks(context.break_jumps, end);
+            }
+            Stmt::For {
+                label,
+                binding,
+                iterator,
+                body,
+                ..
+            } => {
+                if let Expr::Range { start, end, inclusive } = unlocated_expr(iterator) {
+                    self.encode_expr(&start);
+                    self.encode_expr(&end);
+                    self.code.push(OP_RANGE);
+                    encode_varint(u64::from(*inclusive), &mut self.code);
+                    let slot = self.slot_for(binding);
+                    encode_varint(slot as u64, &mut self.code);
+                    let loop_start = self.code.len();
+                    let exit_jump = self.emit_jump(OP_JUMP_IF_FALSE);
+                    self.control_stack.push(ControlContext {
+                        label: label.clone(),
+                        continue_target: loop_start,
+                        break_jumps: Vec::new(),
+                    });
+                    for stmt in body {
+                        self.encode_stmt(stmt);
+                    }
+                    let context = self.control_stack.pop().unwrap();
+                    self.code.push(OP_RANGE);
+                    encode_varint(slot as u64, &mut self.code);
+                    let back = self.emit_jump(OP_JUMP);
+                    self.patch_jump(back, loop_start);
+                    let end_offset = self.code.len();
+                    self.patch_jump(exit_jump, end_offset);
+                    self.patch_breaks(context.break_jumps, end_offset);
+                }
+            }
+            Stmt::Break { label, value, .. } => {
+                if let Some(value) = value {
+                    self.encode_expr(value);
+                }
+                if let Some(index) = self.control_target(label.as_deref()) {
+                    let jump = self.emit_jump(OP_JUMP);
+                    self.control_stack[index].break_jumps.push(jump);
+                }
+            }
+            Stmt::Continue { label, .. } => {
+                if let Some(index) = self.control_target(label.as_deref()) {
+                    let target = self.control_stack[index].continue_target;
+                    let jump = self.emit_jump(OP_JUMP);
+                    self.patch_jump(jump, target);
+                }
+            }
+            Stmt::Block { label, body, .. } => {
+                let start = self.code.len();
+                self.control_stack.push(ControlContext {
+                    label: label.clone(),
+                    continue_target: start,
+                    break_jumps: Vec::new(),
+                });
+                for stmt in body {
+                    self.encode_stmt(stmt);
+                }
+                let context = self.control_stack.pop().unwrap();
+                let end = self.code.len();
+                self.patch_breaks(context.break_jumps, end);
+            }
             Stmt::TraitDecl { .. }
             | Stmt::ImplDecl { .. }
             | Stmt::StructDecl { .. }
@@ -239,14 +449,249 @@ impl IrEncoder {
                     BinOp::Sub => OP_SUB,
                     BinOp::Mul => OP_MUL,
                     BinOp::Div => OP_DIV,
+                    BinOp::Eq => OP_EQ,
+                    BinOp::NotEq => OP_NE,
+                    BinOp::Less => OP_LT,
+                    BinOp::LessEq => OP_LE,
+                    BinOp::Greater => OP_GT,
+                    BinOp::GreaterEq => OP_GE,
+                    BinOp::And => OP_AND,
+                    BinOp::Or => OP_OR,
                 };
                 self.code.push(opcode);
+            }
+            Expr::Range { start, end, inclusive } => {
+                self.encode_expr(start);
+                self.encode_expr(end);
+                self.code.push(OP_RANGE);
+                encode_varint(u64::from(*inclusive), &mut self.code);
+            }
+            Expr::Tuple(items) => {
+                for item in items {
+                    self.encode_expr(item);
+                }
+                self.code.push(OP_MAKE_TUPLE);
+                encode_varint(items.len() as u64, &mut self.code);
+            }
+            Expr::Match { scrutinee, arms } => {
+                self.encode_expr(scrutinee);
+                let mut pending_ends = Vec::new();
+                for arm in arms {
+                    self.encode_pattern_test(&arm.pattern);
+                    if let Some(guard) = &arm.guard {
+                        self.encode_expr(guard);
+                        self.code.push(OP_AND);
+                    }
+                    let next_arm = self.emit_jump(OP_JUMP_IF_FALSE);
+                    self.encode_expr(&arm.body);
+                    pending_ends.push(self.emit_jump(OP_JUMP));
+                    let next = self.code.len();
+                    self.patch_jump(next_arm, next);
+                }
+                let end = self.code.len();
+                for jump in pending_ends {
+                    self.patch_jump(jump, end);
+                }
+            }
+            Expr::Closure {
+                params,
+                body,
+                move_capture,
+            } => {
+                let visible = self
+                    .var_slots
+                    .keys()
+                    .enumerate()
+                    .map(|(index, name)| (name.clone(), crate::types::TyId(index as u32)))
+                    .collect::<HashMap<_, _>>();
+                let mode = if *move_capture {
+                    crate::closures::CaptureMode::Move
+                } else {
+                    crate::closures::CaptureMode::ByReference
+                };
+                let info = crate::closures::analyze_closure_with_mode(
+                    &self.current_function,
+                    self.closure_index,
+                    params,
+                    body,
+                    &visible,
+                    mode,
+                );
+                self.closure_index += 1;
+                let fn_idx = self.symbols.intern(&info.lifted_function_name);
+                self.code.push(OP_MAKE_CLOSURE);
+                encode_varint(fn_idx as u64, &mut self.code);
+                encode_varint(params.len() as u64, &mut self.code);
+                encode_varint(info.captures.len() as u64, &mut self.code);
+                let captures = info
+                    .captures
+                    .into_iter()
+                    .map(|capture| (capture.name, capture.mode))
+                    .collect::<Vec<_>>();
+                for (capture, mode) in &captures {
+                    let slot = self.slot_for(capture);
+                    encode_varint(slot as u64, &mut self.code);
+                    encode_varint(capture_mode_code(*mode), &mut self.code);
+                }
+                self.closure_bodies.push(ClosureBody {
+                    name: info.lifted_function_name,
+                    params: params.clone(),
+                    body: (**body).clone(),
+                    captures,
+                });
             }
             Expr::Try(inner) => {
                 self.encode_expr(inner);
                 self.code.push(OP_TRY);
             }
         }
+    }
+
+    fn emit_jump(&mut self, opcode: u8) -> usize {
+        self.code.push(opcode);
+        let operand = self.code.len();
+        self.code.resize(operand + JUMP_OPERAND_BYTES, 0x80);
+        self.code[operand + JUMP_OPERAND_BYTES - 1] = 0;
+        operand
+    }
+
+    fn patch_jump(&mut self, operand: usize, target: usize) {
+        let mut value = target as u64;
+        for index in 0..JUMP_OPERAND_BYTES {
+            let byte = (value & 0x7f) as u8;
+            value >>= 7;
+            self.code[operand + index] = if index + 1 == JUMP_OPERAND_BYTES {
+                byte
+            } else {
+                byte | 0x80
+            };
+        }
+    }
+
+    fn patch_breaks(&mut self, jumps: Vec<usize>, target: usize) {
+        for jump in jumps {
+            self.patch_jump(jump, target);
+        }
+    }
+
+    fn control_target(&self, label: Option<&str>) -> Option<usize> {
+        self.control_stack.iter().rposition(|context| match label {
+            Some(label) => context.label.as_deref() == Some(label),
+            None => true,
+        })
+    }
+
+    fn encode_pattern_test(&mut self, pattern: &crate::ast::Pattern) {
+        use crate::ast::Pattern;
+        match pattern {
+            Pattern::Variant { name, .. } => {
+                let symbol = self.symbols.intern(name);
+                self.code.push(OP_MATCH_TAG);
+                encode_varint(symbol as u64, &mut self.code);
+            }
+            Pattern::Or(patterns) => {
+                for (index, alternative) in patterns.iter().enumerate() {
+                    self.encode_pattern_test(alternative);
+                    if index > 0 {
+                        self.code.push(OP_OR);
+                    }
+                }
+            }
+            Pattern::Int(value) => {
+                self.code.push(OP_CONST_INT);
+                encode_varint(encode_zigzag(*value), &mut self.code);
+                self.code.push(OP_EQ);
+            }
+            Pattern::Str(value) => {
+                let symbol = self.symbols.intern(value);
+                self.code.push(OP_CONST_STR);
+                encode_varint(symbol as u64, &mut self.code);
+                self.code.push(OP_EQ);
+            }
+            Pattern::Bool(value) => {
+                self.code.push(OP_CONST_INT);
+                encode_varint(encode_zigzag(i64::from(*value)), &mut self.code);
+                self.code.push(OP_EQ);
+            }
+            Pattern::Range {
+                start,
+                end,
+                inclusive,
+            } => {
+                self.code.push(OP_CONST_INT);
+                encode_varint(encode_zigzag(*start), &mut self.code);
+                self.code.push(OP_GE);
+                self.code.push(OP_CONST_INT);
+                encode_varint(encode_zigzag(*end), &mut self.code);
+                self.code.push(if *inclusive { OP_LE } else { OP_LT });
+                self.code.push(OP_AND);
+            }
+            Pattern::Tuple(items) => {
+                self.code.push(OP_MATCH_TUPLE);
+                encode_varint(items.len() as u64, &mut self.code);
+                for item in items {
+                    self.encode_pattern_test(item);
+                }
+            }
+            Pattern::Struct { fields, .. } => {
+                for (name, pattern) in fields {
+                    let symbol = self.symbols.intern(name);
+                    self.code.push(OP_MATCH_FIELD);
+                    encode_varint(symbol as u64, &mut self.code);
+                    self.encode_pattern_test(pattern);
+                }
+            }
+            Pattern::Wildcard | Pattern::Binding(_) => {
+                self.code.push(OP_CONST_INT);
+                encode_varint(encode_zigzag(1), &mut self.code);
+            }
+        }
+    }
+
+    fn encode_closure_bodies(&mut self) {
+        let mut index = 0;
+        while index < self.closure_bodies.len() {
+            let closure = self.closure_bodies[index].clone();
+            index += 1;
+            let previous_slots = std::mem::take(&mut self.var_slots);
+            let previous_next_slot = std::mem::replace(&mut self.next_slot, 0);
+            let previous_function =
+                std::mem::replace(&mut self.current_function, closure.name.clone());
+            for (capture, _) in &closure.captures {
+                self.slot_for(capture);
+            }
+            for param in &closure.params {
+                self.slot_for(&param.name);
+            }
+            let symbol = self.symbols.intern(&closure.name);
+            self.code.push(OP_CLOSURE_BODY);
+            encode_varint(symbol as u64, &mut self.code);
+            encode_varint(closure.params.len() as u64, &mut self.code);
+            encode_varint(closure.captures.len() as u64, &mut self.code);
+            for (_, mode) in &closure.captures {
+                encode_varint(capture_mode_code(*mode), &mut self.code);
+            }
+            self.encode_expr(&closure.body);
+            self.code.push(OP_RET);
+            self.var_slots = previous_slots;
+            self.next_slot = previous_next_slot;
+            self.current_function = previous_function;
+        }
+    }
+}
+
+fn unlocated_expr(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Located { expr, .. } => unlocated_expr(expr),
+        other => other,
+    }
+}
+
+fn capture_mode_code(mode: crate::closures::CaptureMode) -> u64 {
+    match mode {
+        crate::closures::CaptureMode::ByValue => 0,
+        crate::closures::CaptureMode::ByReference => 1,
+        crate::closures::CaptureMode::Move => 2,
     }
 }
 
@@ -257,6 +702,7 @@ pub fn compile_to_rir(program: &Program, strip_debug: bool) -> Vec<u8> {
     for stmt in &program.statements {
         encoder.encode_stmt(stmt);
     }
+    encoder.encode_closure_bodies();
     for instance in crate::mono::monomorphize(program) {
         encoder.symbols.intern(&instance.mangled_name);
     }

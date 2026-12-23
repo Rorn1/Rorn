@@ -1,0 +1,12 @@
+enum State {
+  Ready,
+  Waiting,
+}
+
+f duplicate(state: State): i64 {
+  r match state {
+    Ready => 1,
+    Ready => 2,
+    Waiting => 3,
+  };
+}

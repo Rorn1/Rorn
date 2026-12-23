@@ -1,0 +1,18 @@
+f main(): i64 {
+  for index in 0..4 {
+    print(index);
+  }
+  if let Some(value) = Some(7) {
+    print(value);
+  }
+  while false {
+    continue;
+  }
+  'outer: loop {
+    break 'outer;
+  }
+  'block: {
+    break 'block;
+  }
+  r 0;
+}

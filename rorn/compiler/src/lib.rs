@@ -7,3 +7,5 @@ pub mod mono;
 pub mod resolve;
 pub mod typecheck;
 pub mod types;
+pub mod patterns;
+pub mod closures;

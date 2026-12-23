@@ -15,7 +15,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify Phases 0-32 structure, JSON schemas, and .ror sources
+      - name: Verify core structure, JSON schemas, and .ror sources
         run: |
           if [ -d rorn ]; then cd rorn; fi
           chmod +x scripts/freeze_check.sh \
@@ -193,6 +193,19 @@ jobs:
             "tests/abi_parity/verify_abi_parity.sh"
             "bridge/include/rorn_abi.h"
             "interop/wasm/rorn_contract.wit"
+            # Phase 34: Control flow, closures, patterns & iteration
+            "compiler/src/patterns.rs"
+            "compiler/src/closures.rs"
+            "compiler/tests/control_flow_tests.rs"
+            "tests/control_flow/verify_control_flow.sh"
+            "tests/control_flow/pass/01_match_enums.ror"
+            "tests/control_flow/pass/02_closures_captures.ror"
+            "tests/control_flow/pass/03_iter_loops.ror"
+            "tests/control_flow/pass/04_question_mark.ror"
+            "tests/control_flow/fail/01_non_exhaustive_match.ror"
+            "tests/control_flow/fail/02_unreachable_arm.ror"
+            "tests/control_flow/fail/03_bad_try_return_type.ror"
+            "spec/control-flow.md"
           )
 
           for file in "${REQUIRED_FILES[@]}"; do
@@ -201,7 +214,7 @@ jobs:
               exit 1
             fi
           done
-          echo "OK: Verified ${#REQUIRED_FILES[@]} core files across Phases 0-32."
+          echo "OK: Verified ${#REQUIRED_FILES[@]} required core files."
 
           if command -v python3 >/dev/null 2>&1; then
             for json_file in \
@@ -716,4 +729,19 @@ jobs:
           chmod +x scripts/build_phase.sh tests/typecheck/verify_typecheck.sh
           ./scripts/build_phase.sh --phase 33
           echo "OK: Phase 33 type-check and offline compiler tests passed."
+
+  phase34-control-flow:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase33-typecheck]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 34 control flow, closures, and pattern matching
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/control_flow/verify_control_flow.sh
+          ./scripts/build_phase.sh --phase 34
+          echo "OK: Phase 34 control-flow verification passed."
 

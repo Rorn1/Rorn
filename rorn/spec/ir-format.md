@@ -86,6 +86,30 @@ The instruction stream follows immediately after the symbol table and continues 
 | `0x0A` | `DIV`    | *(none)* | Pop `rhs`, pop `lhs`, push `lhs / rhs`. |
 | `0x0B` | `TRY`    | *(none)* | Pop a tagged `Option` or `Result`; push its success payload, or return the original `None`/`Err` value from the current frame. |
 
+### Phase 34 Control-Flow and Closure Opcodes
+
+The version-1 header and symbol table are unchanged. Branch offsets are absolute
+byte offsets from the start of the instruction stream, encoded in fixed-width
+ten-byte unsigned LEB128 operands so branch targets can be patched without
+changing the encoded instruction size.
+
+| Opcode | Mnemonic | Operands | Semantics |
+|--------|----------|----------|-----------|
+| `0x0C` | `JUMP` | `[target: uLEB128-10]` | Transfer to the absolute instruction-stream target. |
+| `0x0D` | `JUMP_IF_FALSE` | `[target: uLEB128-10]` | Pop a boolean; jump when false. |
+| `0x0E` | `MATCH_TAG` | `[variant_sym: varint]` | Test the current tagged enum against a variant symbol. |
+| `0x0F` | `MAKE_CLOSURE` | `[fn_sym] [argc] [capture_count] ([capture_slot] [capture_mode])*` | Create a closure with a lifted function; mode `0` is by-value, `1` by-reference, `2` move. |
+| `0x10` | `RANGE` | `[inclusive: varint]` | Construct or advance an integer range. |
+| `0x11`–`0x16` | `EQ`, `NE`, `LT`, `LE`, `GT`, `GE` | *(none)* | Compare the top two values and push a boolean. |
+| `0x17`–`0x18` | `AND`, `OR` | *(none)* | Combine the top two booleans. |
+| `0x19` | `CLOSURE_BODY` | `[fn_sym] [argc] [capture_count] [capture_modes...]` | Begin a lifted closure body, terminated by `RET`. |
+| `0x1A` | `MAKE_TUPLE` | `[count: varint]` | Pop `count` values and push a tuple. |
+| `0x1B` | `MATCH_TUPLE` | `[count: varint]` | Match a tuple of the specified arity. |
+| `0x1C` | `MATCH_FIELD` | `[field_sym: varint]` | Select a named struct field for nested pattern testing. |
+
+Match arms and loop bodies use conditional and unconditional jumps; closure
+capture slot order is deterministic and follows sorted capture names.
+
 ---
 
 ## 5. Example: `examples/hello.ror`

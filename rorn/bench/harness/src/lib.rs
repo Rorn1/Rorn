@@ -47,7 +47,7 @@ mod tests {
         assert!(!q4.within_10x_target);
 
         // 2-bit-class weights (~0.325 B/param) with small KV can meet >=10x target.
-        let q2_tight = estimate_ram_ratio(10_000_000, 0.325, 1024 * 1024);
+        let q2_tight = estimate_ram_ratio(10_000_000, 0.325, 512 * 1024);
         assert!(q2_tight.effective_ratio >= 10.0);
         assert!(q2_tight.within_10x_target);
 

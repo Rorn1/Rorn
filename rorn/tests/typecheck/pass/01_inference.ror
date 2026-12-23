@@ -1,0 +1,8 @@
+f add(a: i64, b: i64): i64 {
+  r a + b;
+}
+
+f main(): i64 {
+  v value = add(10, 32);
+  r value;
+}

@@ -1,0 +1,17 @@
+trait Display {
+  f display(self): str;
+}
+
+impl Display for i64 {
+  f display(self): str {
+    r "number";
+  }
+}
+
+f keep<T: Display>(value: T): T {
+  r value;
+}
+
+f main(): i64 {
+  r keep(9);
+}

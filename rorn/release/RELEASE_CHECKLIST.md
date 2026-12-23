@@ -249,3 +249,10 @@ Verify against `runtime/targets/android/abis.md` and `tooling/packager/manifest_
 - [ ] Confirm the three std-only Rust manifests run `cargo test --offline` whenever `RORN_RUN_CARGO_OFFLINE=1` or a vendor-backed `.cargo/config.toml` is present; otherwise record a clean SKIP.
 - [ ] Confirm the Python `ctypes` smoke, existing verifier scripts, C-ABI/Wasm/binding parity, Android ABIs, and `RORI`/`RSHD` handoff rules remain valid.
 - [ ] Confirm zero `.env` files, zero legacy `phase[0-9]*.yml` / `build_phase[0-9]*.sh` files, and zero runtime downloads before tagging `v1.0.0`.
+
+## 31. Phase 33: Type System, Generics, Traits & `Option`/`Result`
+
+- [ ] Run `./scripts/build_phase.sh --phase 33` and confirm accepted type-check fixtures pass and negative fixtures fail with source-span diagnostics (no panic/backtrace).
+- [ ] Verify inference, deterministic generic specialization names, trait bounds and implementation signatures, function arity/type errors, and `Option<T>` / `Result<T, E>` including `?` propagation checks.
+- [ ] Run `cargo test --offline -p rorn_compiler` and confirm no third-party dependencies were introduced.
+- [ ] Confirm Phase 33 remains wired into the consolidated `scripts/build_phase.sh --all` and `.github/workflows/rorn-ci.yml`; do not add `phase33.yml` or `build_phase33.sh`.

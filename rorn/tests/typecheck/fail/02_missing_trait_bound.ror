@@ -1,0 +1,11 @@
+trait Display {
+  f display(self): str;
+}
+
+f identity<T: Display>(value: T): T {
+  r value;
+}
+
+f main(): i64 {
+  r identity(1);
+}

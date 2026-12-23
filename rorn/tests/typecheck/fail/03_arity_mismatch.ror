@@ -1,0 +1,7 @@
+f one(value: i64): i64 {
+  r value;
+}
+
+f main(): i64 {
+  r one(1, 2);
+}

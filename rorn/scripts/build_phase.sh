@@ -15,8 +15,8 @@ usage() {
 Usage: ./scripts/build_phase.sh [OPTIONS]
 
 Options:
-  --all             Verify Phases 1 through 32 (default)
-  --phase <1-32>    Verify a single phase (1..32)
+  --all             Verify Phases 1 through 33 (default)
+  --phase <1-33>    Verify a single phase (1..33)
   --check-only      Run file, syntax, schema, and ABI checks without executing Cargo builds/tests
   --offline-cargo   Force offline workspace Cargo test run (when cargo is available)
   --list            Print supported phases and exit
@@ -58,6 +58,7 @@ list_phases() {
 30  End-to-End Offline Execution, Live Cargo/FFI & Tag-Ready Handoff
 31  Offline Self-Host Compiler Smoke, .ror Byte-Budget & Artifact Matrix
 32  Final Offline CI/Script Lock, Live Rust Tests & v1.0.0 Readiness
+33  Type System, Generics, Traits & Built-in Option/Result
 EOF
 }
 
@@ -71,16 +72,16 @@ while [[ $# -gt 0 ]]; do
     --phase)
       shift
       if [[ $# -eq 0 ]]; then
-        echo "ERROR: --phase requires an integer from 1 to 32" >&2
+        echo "ERROR: --phase requires an integer from 1 to 33" >&2
         exit 1
       fi
       case "$1" in
-        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32)
+        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33)
           MODE="single"
           SELECTED_PHASE="$1"
           ;;
         *)
-          echo "ERROR: invalid phase '$1' (expected 1..32)" >&2
+          echo "ERROR: invalid phase '$1' (expected 1..33)" >&2
           exit 1
           ;;
       esac
@@ -707,6 +708,19 @@ run_phase_32() {
   bash tests/codespaces_finish/run_codespaces_finish.sh
 }
 
+run_phase_33() {
+  echo "==> Phase 33: Type System, Generics, Traits & Built-in Option/Result"
+  require_files "phase33" \
+    "compiler/src/types.rs" \
+    "compiler/src/resolve.rs" \
+    "compiler/src/typecheck.rs" \
+    "compiler/src/mono.rs" \
+    "tests/typecheck/verify_typecheck.sh"
+
+  bash -n tests/typecheck/verify_typecheck.sh
+  bash tests/typecheck/verify_typecheck.sh
+}
+
 run_phase() {
   case "$1" in
     1) check_phase_1 ;;
@@ -741,6 +755,7 @@ run_phase() {
     30) run_phase_30 ;;
     31) run_phase_31 ;;
     32) run_phase_32 ;;
+    33) run_phase_33 ;;
   esac
 }
 
@@ -765,7 +780,7 @@ run_offline_cargo_suite() {
 if [[ "${MODE}" == "single" ]]; then
   run_phase "${SELECTED_PHASE}"
 else
-  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32; do
+  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33; do
     run_phase "${p}"
   done
 fi

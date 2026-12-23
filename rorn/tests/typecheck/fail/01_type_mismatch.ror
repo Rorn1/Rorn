@@ -1,0 +1,4 @@
+f main(): i64 {
+  v text: str = "not an integer";
+  r text;
+}

@@ -702,3 +702,18 @@ jobs:
           ./scripts/build_phase.sh --phase 32
           echo "OK: Phase 32 final offline finish and CI consolidation gate passed."
 
+  phase33-typecheck:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase32-codespaces-finish]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 33 type system, generics, traits, and built-in enums
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/typecheck/verify_typecheck.sh
+          ./scripts/build_phase.sh --phase 33
+          echo "OK: Phase 33 type-check and offline compiler tests passed."
+

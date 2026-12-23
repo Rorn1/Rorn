@@ -1,0 +1,17 @@
+f maybe(value: i64): Option<i64> {
+  r Some(value);
+}
+
+f success(value: i64): Result<i64, str> {
+  r Ok(value);
+}
+
+f failure(): Result<i64, str> {
+  r Err("failure");
+}
+
+f main(): i64 {
+  v option: Option<i64> = maybe(3);
+  v result: Result<i64, str> = success(4);
+  r 0;
+}

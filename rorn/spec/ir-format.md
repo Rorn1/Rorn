@@ -84,6 +84,7 @@ The instruction stream follows immediately after the symbol table and continues 
 |--------|----------|----------|--------------------------|
 | `0x09` | `MUL`    | *(none)* | Pop `rhs`, pop `lhs`, push `lhs * rhs`. |
 | `0x0A` | `DIV`    | *(none)* | Pop `rhs`, pop `lhs`, push `lhs / rhs`. |
+| `0x0B` | `TRY`    | *(none)* | Pop a tagged `Option` or `Result`; push its success payload, or return the original `None`/`Err` value from the current frame. |
 
 ---
 

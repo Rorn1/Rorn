@@ -70,7 +70,7 @@ All per-phase runners are consolidated into **one** unified script: `scripts/bui
 ```bash
 chmod +x scripts/build_phase.sh tests/e2e/run_e2e.sh
 
-# List all supported phases (1..32)
+# List all supported phases (1..33)
 ./scripts/build_phase.sh --list
 
 # Run all phases + offline workspace tests (default)
@@ -85,6 +85,23 @@ chmod +x scripts/build_phase.sh tests/e2e/run_e2e.sh
 ```
 
 See `release/verify/artifact_audit.md` for reproducible archive, checksum, ABI symbol stability, and rollback criteria.
+
+## Phase 33 — Type System, Generics, Traits & `Option`/`Result`
+
+Phase 33 adds interned types, source-spanned name/type diagnostics, local inference and unification, generic bounds, trait implementation signature checks, deterministic generic specialization names, and built-in `Option<T>` / `Result<T, E>` types with `?` propagation checks. The compact `f`/`v`/`r` syntax remains supported.
+
+```ror
+f identity<T>(value: T): T { r value; }
+f main(): i64 { r identity(7); }
+```
+
+Run the offline pass/fail compiler gate with:
+
+```bash
+./scripts/build_phase.sh --phase 33
+```
+
+The consolidated `tests/typecheck/verify_typecheck.sh` validates accepted/rejected `.ror` fixtures and runs `cargo test --offline -p rorn_compiler`; no phase-specific workflow or runner is added.
 
 ## Phase 10 — Release Candidate `v1.0.0-rc1`
 

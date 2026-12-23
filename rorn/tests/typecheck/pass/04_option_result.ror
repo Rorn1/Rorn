@@ -1,0 +1,22 @@
+f maybe(value: i64): Option<i64> {
+  r Some(value);
+}
+
+f absent(): Option<i64> {
+  r None();
+}
+
+f source(): Result<i64, str> {
+  r Ok(7);
+}
+
+f propagate(): Result<i64, str> {
+  v result: Result<i64, str> = source();
+  v value: i64 = result?;
+  r Ok(value);
+}
+
+f main(): i64 {
+  v option: Option<i64> = maybe(3);
+  r 0;
+}

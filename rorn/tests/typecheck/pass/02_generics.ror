@@ -1,0 +1,26 @@
+struct Box<T> {
+  value: T,
+}
+
+enum Wrapped<T> {
+  Item(T),
+  Empty,
+}
+
+f identity<T>(value: T): T {
+  r value;
+}
+
+f wrap<T>(value: T): Box<T> {
+  r Box(value);
+}
+
+f make_enum(): Wrapped<i64> {
+  r Item(5);
+}
+
+f main(): i64 {
+  v boxed: Box<i64> = wrap(identity(41));
+  v enum_value: Wrapped<i64> = make_enum();
+  r 0;
+}

@@ -62,6 +62,13 @@ fn load_and_parse(path: &str) -> Result<(String, Program), String> {
     let program = Parser::new(tokens)
         .parse_program()
         .map_err(|e| e.to_string())?;
+    rorn_compiler::typecheck::check_program(&program).map_err(|diagnostics| {
+        diagnostics
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
+    })?;
     Ok((source, program))
 }
 

@@ -6,6 +6,12 @@ pub enum TokenKind {
     Fn,     // f
     Var,    // v
     Return, // r
+    Trait,
+    Impl,
+    For,
+    Struct,
+    Enum,
+    Where,
 
     // Identifiers and literals
     Ident(String),
@@ -25,6 +31,10 @@ pub enum TokenKind {
     Minus,     // -
     Star,      // *
     Slash,     // /
+    Less,      // <
+    Greater,   // >
+    ColonColon, // ::
+    Question,  // ?
 
     Eof,
 }
@@ -196,6 +206,12 @@ impl Lexer {
             "f" => TokenKind::Fn,
             "v" => TokenKind::Var,
             "r" => TokenKind::Return,
+            "trait" => TokenKind::Trait,
+            "impl" => TokenKind::Impl,
+            "for" => TokenKind::For,
+            "struct" => TokenKind::Struct,
+            "enum" => TokenKind::Enum,
+            "where" => TokenKind::Where,
             _ => TokenKind::Ident(ident),
         }
     }
@@ -222,6 +238,10 @@ impl Lexer {
                 ')' => TokenKind::RParen,
                 '{' => TokenKind::LBrace,
                 '}' => TokenKind::RBrace,
+                ':' if self.peek() == Some(':') => {
+                    self.advance();
+                    TokenKind::ColonColon
+                }
                 ':' => TokenKind::Colon,
                 ';' => TokenKind::Semicolon,
                 ',' => TokenKind::Comma,
@@ -230,6 +250,9 @@ impl Lexer {
                 '-' => TokenKind::Minus,
                 '*' => TokenKind::Star,
                 '/' => TokenKind::Slash,
+                '<' => TokenKind::Less,
+                '>' => TokenKind::Greater,
+                '?' => TokenKind::Question,
                 '"' => TokenKind::Str(self.lex_string(line, col)?),
                 c if c.is_ascii_digit() => TokenKind::Int(self.lex_number(c, line, col)?),
                 c if c.is_ascii_alphabetic() || c == '_' => self.lex_ident_or_keyword(c),

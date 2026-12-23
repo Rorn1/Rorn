@@ -17,6 +17,7 @@ pub const OP_CALL: u8 = 0x07;
 pub const OP_RET: u8 = 0x08;
 pub const OP_MUL: u8 = 0x09;
 pub const OP_DIV: u8 = 0x0A;
+pub const OP_TRY: u8 = 0x0B;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IrHeader {
@@ -197,11 +198,16 @@ impl IrEncoder {
                 self.code.push(OP_RET);
             }
             Stmt::Expr(expr) => self.encode_expr(expr),
+            Stmt::TraitDecl { .. }
+            | Stmt::ImplDecl { .. }
+            | Stmt::StructDecl { .. }
+            | Stmt::EnumDecl { .. } => {}
         }
     }
 
     fn encode_expr(&mut self, expr: &Expr) {
         match expr {
+            Expr::Located { expr, .. } => self.encode_expr(expr),
             Expr::Int(value) => {
                 self.code.push(OP_CONST_INT);
                 encode_varint(encode_zigzag(*value), &mut self.code);
@@ -236,6 +242,10 @@ impl IrEncoder {
                 };
                 self.code.push(opcode);
             }
+            Expr::Try(inner) => {
+                self.encode_expr(inner);
+                self.code.push(OP_TRY);
+            }
         }
     }
 }
@@ -246,6 +256,9 @@ pub fn compile_to_rir(program: &Program, strip_debug: bool) -> Vec<u8> {
     let mut encoder = IrEncoder::new(strip_debug);
     for stmt in &program.statements {
         encoder.encode_stmt(stmt);
+    }
+    for instance in crate::mono::monomorphize(program) {
+        encoder.symbols.intern(&instance.mangled_name);
     }
 
     let flags = if strip_debug {

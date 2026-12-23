@@ -3,3 +3,7 @@ pub mod codegen_c;
 pub mod ir;
 pub mod lexer;
 pub mod parser;
+pub mod mono;
+pub mod resolve;
+pub mod typecheck;
+pub mod types;

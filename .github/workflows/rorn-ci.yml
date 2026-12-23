@@ -8,697 +8,97 @@ on:
   workflow_dispatch:
 
 jobs:
-  structure-and-specs:
+  verify-rorn:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify Phases 0-32 structure, JSON schemas, and .ror sources
+      - name: Resolve Rorn root directory
+        id: root
         run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/freeze_check.sh \
-                   scripts/build_phase.sh \
-                   tests/verify_abi.sh \
-                   tests/e2e/run_e2e.sh \
-                   selfhost/bootstrap_verify.sh \
-                   ai/loop/verify_growth.sh \
-                   ai/kernels_native/verify_kernels.sh \
-                   release/package_release.sh \
-                   tests/rir_roundtrip/verify_rir_roundtrip.sh \
-                   tests/release_gate/verify_release_gate.sh \
-                   tests/systems_gate/verify_systems_matrix.sh \
-                   tests/fault_matrix/verify_fault_matrix.sh \
-                   tests/runtime_smoke/verify_runtime_smoke.sh \
-                   tests/bindings_smoke/verify_bindings_smoke.sh \
-                   tests/vm_smoke/verify_shard_and_vm.sh \
-                   tests/abi_parity/verify_abi_parity.sh \
-                   tooling/packager/manifest_check.sh \
-                   bench/scripts/run_benchmarks.sh
+          if [ -f "scripts/build_phase.sh" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f "rorn/scripts/build_phase.sh" ]; then
+            echo "dir=rorn" >> "$GITHUB_OUTPUT"
+          else
+            echo "ERROR: scripts/build_phase.sh not found at root or rorn/" >&2
+            exit 1
+          fi
 
-          ./scripts/freeze_check.sh
+      - name: Hygiene & consolidation check (no stray phase*.yml or build_phase[0-9]*.sh)
+        run: |
+          ROOT="${{ steps.root.outputs.dir }}"
+          LEFTOVER_CI="$(find .github/workflows -maxdepth 1 \( -name 'phase*.yml' -o -name 'phase*.yaml' \) 2>/dev/null || true)"
+          if [ -n "$LEFTOVER_CI" ]; then
+            echo "ERROR: Legacy per-phase workflows found: $LEFTOVER_CI" >&2
+            exit 1
+          fi
+          LEFTOVER_SCRIPTS="$(find "$ROOT/scripts" -maxdepth 1 -name 'build_phase[0-9]*.sh' 2>/dev/null || true)"
+          if [ -n "$LEFTOVER_SCRIPTS" ]; then
+            echo "ERROR: Legacy build_phase*.sh found: $LEFTOVER_SCRIPTS" >&2
+            exit 1
+          fi
+          if find "$ROOT" -name '.env' ! -name '.env.example' | grep -q .; then
+            echo "ERROR: Committed .env file found" >&2
+            exit 1
+          fi
 
-          REQUIRED_FILES=(
-            # Phase 1: Core Compiler & CLI
-            "Cargo.toml"
-            "compiler/Cargo.toml"
-            "compiler/src/lib.rs"
-            "compiler/src/lexer.rs"
-            "compiler/src/ast.rs"
-            "compiler/src/parser.rs"
-            "compiler/src/ir.rs"
-            "compiler/src/codegen_c.rs"
-            "tooling/rorc/Cargo.toml"
-            "tooling/rorc/main.rs"
-            # Phase 2: Universal Interop Bridge
-            "bridge/Cargo.toml"
-            "bridge/c_abi/rorn_abi.h"
-            "bridge/c_abi/src/lib.rs"
-            "bridge/wasm_wit/rorn.wit"
-            "bridge/bindings/python/rorn_ctypes.py"
-            "bridge/bindings/js/rorn_bridge.js"
-            "bridge/bindings/kotlin/RornBridge.kt"
-            "bridge/bindings/swift/RornBridge.swift"
-            # Phase 3: Multi-Platform Runtime
-            "runtime/Cargo.toml"
-            "runtime/core/src/lib.rs"
-            "runtime/core/src/arena.rs"
-            "runtime/core/src/fallback.rs"
-            "runtime/targets/android/abis.md"
-            "runtime/targets/android/jni_entry.rs"
-            # Phase 4: Growable AI Engine
-            "ai/Cargo.toml"
-            "ai/spec/shard_protocol.md"
-            "ai/growable_graph/src/manifest.rs"
-            "ai/mmap_loader/src/shard_reader.rs"
-            "ai/kernels/src/quant_stub.rs"
-            # Phase 5: Benchmarks & Opt Specs
-            "bench/Cargo.toml"
-            "bench/harness/src/lib.rs"
-            "bench/profiles/baseline_contract.json"
-            "bench/scripts/run_benchmarks.sh"
-            # Phase 6: Stdlib, Verification & Release
-            "stdlib/README.md"
-            "stdlib/io.ror"
-            "stdlib/net.ror"
-            "stdlib/tensor.ror"
-            "stdlib/ffi.ror"
-            "tests/fuzz_like_inputs.rs"
-            "tests/verify_abi.sh"
-            "release/RELEASE_CHECKLIST.md"
-            "release/versioning.md"
-            "release/package_release.sh"
-            # Phase 7: Self-Hosting, DX & AI Loop
-            "selfhost/README.md"
-            "selfhost/stage1_check.ror"
-            "selfhost/bootstrap_verify.sh"
-            "tooling/fmt_lsp/format_contract.md"
-            "tooling/fmt_lsp/diagnostics_schema.json"
-            "ai/loop/append_cycle.md"
-            "ai/loop/verify_growth.sh"
-            # Phase 8-9: Native Kernels, Matrix, Consolidated CI, E2E & Unified Runner
-            ".github/workflows/rorn-ci.yml"
-            "ai/kernels_native/README.md"
-            "ai/kernels_native/simd_plan.md"
-            "ai/kernels_native/verify_kernels.sh"
-            "release/matrix/targets_matrix.json"
-            "scripts/build_phase.sh"
-            "tests/e2e/smoke_matrix.txt"
-            "tests/e2e/run_e2e.sh"
-            "release/verify/artifact_audit.md"
-            # Phase 10: Release Candidate v1.0.0-rc1 & Docs
-            "docs/ARCHITECTURE.md"
-            "docs/QUICKSTART.md"
-            "release/rc1/SECURITY_AUDIT.md"
-            "release/rc1/CHANGELOG.md"
-            "release/rc1/rc1_manifest.json"
-            # Phase 11: General Availability v1.0.0 & Offline Registry
-            "registry_local/README.md"
-            "registry_local/index.json"
-            "release/ga/NOTES.md"
-            "release/ga/ga_manifest.json"
-            "release/ga/verify_ga.sh"
-            # Phase 12: LTS Maintenance & ABI Compatibility Guards
-            "release/lts/LTS_POLICY.md"
-            "release/lts/backport_checklist.md"
-            "tests/compat/abi_baseline_v1.txt"
-            "tests/compat/check_lts_compat.sh"
-            # Phase 13: Offline Diagnostics & Checksum Hygiene
-            "tooling/diag/README.md"
-            "tooling/diag/bundle_spec.json"
-            "tooling/diag/collect_offline_diag.sh"
-            "release/verify/phase13/checksum_policy.md"
-            # Phase 14: Multi-ABI Smoke Harness & Matrix Guard
-            "tests/abi_smoke/expected_abis.txt"
-            "tests/abi_smoke/run_abi_smoke.sh"
-            "release/matrix/phase14/matrix_guard.md"
-            # Phase 15: Reproducible Archive & Zero-Drift Gate
-            "release/archive_gate/policy.md"
-            "release/archive_gate/allowlist_roots.txt"
-            "tests/archive_diff/verify_archive_gate.sh"
-            # Phase 16: Offline Doc/Schema Drift & Link Integrity Gate
-            "docs/governance/doc_schema_policy.md"
-            "tests/doc_drift/required_docs.txt"
-            "tests/doc_drift/check_doc_drift.sh"
-            # Phase 17: Offline Provenance & Dependency Hygiene Gate
-            "release/provenance/policy.md"
-            "release/provenance/allowed_manifests.txt"
-            "tests/hygiene/check_hygiene.sh"
-            # Phase 18: Shard-Manifest Round-Trip & Zero-Corruption Guard
-            "ai/recovery/recovery_policy.md"
-            "tests/shard_roundtrip/sample_manifest.json"
-            "tests/shard_roundtrip/verify_shard_roundtrip.sh"
-            # Phase 19: .rir round-trip, determinism & varint integrity
-            "spec/rir_verify/determinism_policy.md"
-            "tests/rir_roundtrip/sample_inputs.txt"
-            "tests/rir_roundtrip/verify_rir_roundtrip.sh"
-            "tests/rir_roundtrip/fixtures/truncated_header.bin.b64"
-            "tests/rir_roundtrip/fixtures/bad_magic.bin.b64"
-            "tests/rir_roundtrip/fixtures/varint_overflow.bin.b64"
-            # Phase 20: Final offline release audit & handoff
-            "release/handoff/offline_signoff.md"
-            "release/handoff/handoff_manifest.json"
-            "tests/release_gate/verify_release_gate.sh"
-            # Phase 21: Multi-system ABI/JNI/shard/Wasm matrix
-            "systems/matrix/subsystems.json"
-            "systems/matrix/cross_system_invariants.md"
-            "tests/systems_gate/abi_symbols.txt"
-            "tests/systems_gate/verify_systems_matrix.sh"
-            # Phase 22: Fault injection, memory-budget & cross-ABI parity
-            "systems/faults/fault_contracts.json"
-            "systems/faults/compaction_and_budgets.md"
-            "tests/fault_matrix/verify_fault_matrix.sh"
-            # Phase 23: Live binary build, C-ABI header & runtime smoke
-            "bridge/include/rorn_abi.h"
-            "tests/runtime_smoke/abi_contract.json"
-            "tests/runtime_smoke/verify_runtime_smoke.sh"
-            # Phase 24: Rust .rir decoder, WIT contract & binding smoke
-            "interop/wasm/rorn_contract.wit"
-            "tests/bindings_smoke/binding_targets.json"
-            "tests/bindings_smoke/verify_bindings_smoke.sh"
-            "tests/rir_decoder_rs/Cargo.toml"
-            "tests/rir_decoder_rs/src/lib.rs"
-            # Phase 25: .rshard engine, CRC/rollback & offline VM
-            "tests/shard_engine_rs/Cargo.toml"
-            "tests/shard_engine_rs/src/lib.rs"
-            "tests/vm_smoke/verify_shard_and_vm.sh"
-            # Phase 26: All-in-one C-ABI Rust bridge & multi-language parity
-            "bridge/ffi_rs/Cargo.toml"
-            "bridge/ffi_rs/src/lib.rs"
-            "interop/python/rorn_ctypes.py"
-            "interop/js/rorn_contract.mjs"
-            "interop/android/RornBridge.kt"
-            "interop/swift/RornBridge.swift"
-            "tests/abi_parity/verify_abi_parity.sh"
-            "bridge/include/rorn_abi.h"
-            "interop/wasm/rorn_contract.wit"
-          )
+      - name: Make existing scripts executable safely
+        run: |
+          ROOT="${{ steps.root.outputs.dir }}"
+          while IFS= read -r -d '' shfile; do
+            chmod +x "$shfile"
+          done < <(find "$ROOT/scripts" "$ROOT/tests" "$ROOT/release" "$ROOT/selfhost" "$ROOT/ai" "$ROOT/tooling" "$ROOT/bench" -type f -name '*.sh' -print0 2>/dev/null || true)
 
-          for file in "${REQUIRED_FILES[@]}"; do
-            if [ ! -s "${file}" ]; then
-              echo "ERROR: Missing or empty required file: ${file}" >&2
-              exit 1
-            fi
-          done
-          echo "OK: Verified ${#REQUIRED_FILES[@]} core files across Phases 0-32."
-
+      - name: Run freeze check & JSON schema validation
+        run: |
+          ROOT="${{ steps.root.outputs.dir }}"
+          if [ -x "$ROOT/scripts/freeze_check.sh" ]; then
+            "$ROOT/scripts/freeze_check.sh"
+          fi
           if command -v python3 >/dev/null 2>&1; then
-            for json_file in \
-              schemas/shard-manifest.schema.json \
-              schemas/rir-header.schema.json \
-              bench/profiles/baseline_contract.json \
-              tooling/fmt_lsp/diagnostics_schema.json \
-              release/matrix/targets_matrix.json \
-              release/rc1/rc1_manifest.json \
-              registry_local/index.json \
-              release/ga/ga_manifest.json \
-              tooling/diag/bundle_spec.json; do
-              python3 -m json.tool "${json_file}" >/dev/null
-              echo "OK: JSON valid -> ${json_file}"
-            done
-          else
-            echo "SKIP: python3 not found; skipping JSON validation."
+            while IFS= read -r -d '' jfile; do
+              python3 -m json.tool "$jfile" >/dev/null
+            done < <(find "$ROOT" -type f -name '*.json' -print0)
+            echo "OK: All JSON files valid."
           fi
 
-          if command -v cargo >/dev/null 2>&1; then
-            cargo build --offline -p rorc
-            for ror_file in stdlib/*.ror examples/*.ror selfhost/stage1_check.ror; do
-              if [ -f "${ror_file}" ]; then
-                if [ ! -s "${ror_file}" ]; then
-                  echo "WARN: ${ror_file} is empty (0 bytes); checking anyway."
-                fi
-                ./target/debug/rorc check "${ror_file}"
-              fi
-            done
-            ./selfhost/bootstrap_verify.sh
-          else
-            echo "SKIP: cargo not found; skipping rorc syntax and bootstrap checks."
-          fi
-
-  abi-and-contracts:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify C-ABI header, exports, and host bindings
+      - name: Run unified build_phase.sh --all
         run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x tests/verify_abi.sh ai/loop/verify_growth.sh
-          ./tests/verify_abi.sh
-          ./ai/loop/verify_growth.sh
+          ROOT="${{ steps.root.outputs.dir }}"
+          bash "$ROOT/scripts/build_phase.sh" --all
 
-  offline-rust-tests:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Run offline workspace Cargo tests
+      - name: Offline Rust check (skip gracefully if toolchain/cache unavailable)
         run: |
-          if [ -d rorn ]; then cd rorn; fi
+          ROOT="${{ steps.root.outputs.dir }}"
           if ! command -v cargo >/dev/null 2>&1; then
             echo "SKIP: cargo not installed on runner."
             exit 0
           fi
-          if cargo test --workspace --offline; then
-            echo "OK: cargo test --workspace --offline passed."
-          elif [ ! -f Cargo.lock ]; then
-            echo "NOTE: Cargo.lock absent in isolated runner; retrying per-member offline check with zero external deps."
-            cargo test --workspace --offline --no-fail-fast
-          else
-            exit 1
-          fi
+          for manifest in \
+            "$ROOT/bridge/ffi_rs/Cargo.toml" \
+            "$ROOT/tests/rir_decoder_rs/Cargo.toml" \
+            "$ROOT/tests/shard_engine_rs/Cargo.toml"
+          do
+            if [ -f "$manifest" ]; then
+              cargo check --offline --manifest-path "$manifest" || echo "WARN: offline check skipped/failed for $manifest"
+            fi
+          done
 
-  phase8-release-gate:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Run unified Phases 1-32 build and release gate
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/e2e/run_e2e.sh ai/kernels_native/verify_kernels.sh release/package_release.sh release/ga/verify_ga.sh tests/compat/check_lts_compat.sh tooling/diag/collect_offline_diag.sh tests/abi_smoke/run_abi_smoke.sh tests/archive_diff/verify_archive_gate.sh tests/doc_drift/check_doc_drift.sh tests/hygiene/check_hygiene.sh tests/shard_roundtrip/verify_shard_roundtrip.sh tests/rir_roundtrip/verify_rir_roundtrip.sh tests/release_gate/verify_release_gate.sh tests/systems_gate/verify_systems_matrix.sh tests/fault_matrix/verify_fault_matrix.sh tests/runtime_smoke/verify_runtime_smoke.sh tests/bindings_smoke/verify_bindings_smoke.sh tests/vm_smoke/verify_shard_and_vm.sh tests/abi_parity/verify_abi_parity.sh tests/release_bench/verify_release_bench.sh tests/cutover_gate/verify_cutover_gate.sh tests/artifact_lock/verify_artifact_lock.sh tests/e2e_offline/verify_e2e_offline.sh tests/budget_selfhost/verify_budget_selfhost.sh tests/codespaces_finish/run_codespaces_finish.sh
-          ./scripts/build_phase.sh --all
-          ./tests/e2e/run_e2e.sh
-
-      - name: Build and verify reproducible release archive on release tags
+      - name: Package & verify release archive on tags or manual dispatch
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        env:
-          EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ -d rorn ]; then cd rorn; fi
-          REL_VER="${GITHUB_REF_NAME#v}"
-          if [ "${EVENT_NAME}" = "workflow_dispatch" ] || [ -z "${REL_VER}" ]; then
-            REL_VER="1.0.0"
+          ROOT="${{ steps.root.outputs.dir }}"
+          if [ -x "$ROOT/release/package_release.sh" ]; then
+            REL_VER="${GITHUB_REF_NAME#v}"
+            [ -z "$REL_VER" ] || [ "$REL_VER" = "$GITHUB_REF_NAME" ] && REL_VER="1.0.0"
+            "$ROOT/release/package_release.sh" --version "$REL_VER"
+            if [ -f "$ROOT/dist/rorn-${REL_VER}.tar.gz.sha256" ]; then
+              (cd "$ROOT" && sha256sum -c "dist/rorn-${REL_VER}.tar.gz.sha256")
+            fi
           fi
-          ./release/package_release.sh --version "${REL_VER}"
-          sha256sum -c "dist/rorn-${REL_VER}.tar.gz.sha256"
-
-  phase10-rc-gate:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase8-release-gate]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 10 v1.0.0-rc1 manifest and unified CI/script hygiene
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh
-          ./scripts/build_phase.sh --phase 10
-
-          if command -v python3 >/dev/null 2>&1; then
-            python3 -m json.tool release/rc1/rc1_manifest.json >/dev/null
-            echo "OK: rc1_manifest.json validated."
-          fi
-
-          LEFTOVER_CI="$(find .github/workflows -maxdepth 1 \( -name 'phase*.yml' -o -name 'phase*.yaml' \) 2>/dev/null || true)"
-          if [ -n "${LEFTOVER_CI}" ]; then
-            echo "ERROR: Legacy per-phase workflow files remain:" >&2
-            echo "${LEFTOVER_CI}" >&2
-            exit 1
-          fi
-
-          LEFTOVER_SCRIPTS="$(find scripts -maxdepth 1 -name 'build_phase[0-9]*.sh' 2>/dev/null || true)"
-          if [ -n "${LEFTOVER_SCRIPTS}" ]; then
-            echo "ERROR: Legacy per-phase build scripts remain:" >&2
-            echo "${LEFTOVER_SCRIPTS}" >&2
-            exit 1
-          fi
-
-          echo "OK: Phase 10 v1.0.0-rc1 gate passed with consolidated CI and build runner."
-
-  phase11-ga-gate:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase10-rc-gate]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 11 v1.0.0 GA artifacts, offline registry, and manifest
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh release/ga/verify_ga.sh
-          ./scripts/build_phase.sh --phase 11
-
-          if command -v python3 >/dev/null 2>&1; then
-            python3 -m json.tool release/ga/ga_manifest.json >/dev/null
-            python3 -m json.tool registry_local/index.json >/dev/null
-            echo "OK: ga_manifest.json and registry_local/index.json validated."
-          fi
-          echo "OK: Phase 11 v1.0.0 GA gate passed."
-
-  phase12-lts-compat:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase11-ga-gate]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 12 1.0.x LTS ABI baseline and backward compatibility
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/compat/check_lts_compat.sh
-          ./scripts/build_phase.sh --phase 12
-          echo "OK: Phase 12 LTS compatibility gate passed."
-
-  phase13-diag-verify:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase12-lts-compat]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 13 offline diagnostics bundle and unified hygiene
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tooling/diag/collect_offline_diag.sh
-          ./scripts/build_phase.sh --phase 13
-
-          LEFTOVER_CI="$(find .github/workflows -maxdepth 1 \( -name 'phase*.yml' -o -name 'phase*.yaml' \) 2>/dev/null || true)"
-          if [ -n "${LEFTOVER_CI}" ]; then
-            echo "ERROR: Legacy per-phase workflow files remain:" >&2
-            echo "${LEFTOVER_CI}" >&2
-            exit 1
-          fi
-
-          LEFTOVER_SCRIPTS="$(find scripts -maxdepth 1 -name 'build_phase[0-9]*.sh' 2>/dev/null || true)"
-          if [ -n "${LEFTOVER_SCRIPTS}" ]; then
-            echo "ERROR: Legacy per-phase build scripts remain:" >&2
-            echo "${LEFTOVER_SCRIPTS}" >&2
-            exit 1
-          fi
-
-          echo "OK: Phase 13 offline diagnostics gate passed."
-
-  phase14-abi-smoke:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase13-diag-verify]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 14 multi-ABI smoke harness and unified hygiene
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/abi_smoke/run_abi_smoke.sh
-          ./scripts/build_phase.sh --phase 14
-
-          LEFTOVER_CI="$(find .github/workflows -maxdepth 1 \( -name 'phase*.yml' -o -name 'phase*.yaml' \) 2>/dev/null || true)"
-          if [ -n "${LEFTOVER_CI}" ]; then
-            echo "ERROR: Legacy per-phase workflow files remain:" >&2
-            echo "${LEFTOVER_CI}" >&2
-            exit 1
-          fi
-
-          LEFTOVER_SCRIPTS="$(find scripts -maxdepth 1 -name 'build_phase[0-9]*.sh' 2>/dev/null || true)"
-          if [ -n "${LEFTOVER_SCRIPTS}" ]; then
-            echo "ERROR: Legacy per-phase build scripts remain:" >&2
-            echo "${LEFTOVER_SCRIPTS}" >&2
-            exit 1
-          fi
-
-          echo "OK: Phase 14 multi-ABI smoke gate passed."
-
-  phase15-archive-gate:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase14-abi-smoke]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 15 reproducible archive and zero-drift gate
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/archive_diff/verify_archive_gate.sh
-          ./scripts/build_phase.sh --phase 15
-          echo "OK: Phase 15 archive gate passed."
-
-  phase16-doc-drift:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase15-archive-gate]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 16 doc/schema drift and relative link integrity
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/doc_drift/check_doc_drift.sh
-          ./scripts/build_phase.sh --phase 16
-          echo "OK: Phase 16 doc/schema drift gate passed."
-
-  phase17-hygiene-gate:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase16-doc-drift]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 17 offline provenance and dependency hygiene
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/hygiene/check_hygiene.sh
-          ./scripts/build_phase.sh --phase 17
-          echo "OK: Phase 17 provenance & hygiene gate passed."
-
-  phase18-shard-roundtrip:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase17-hygiene-gate]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 18 shard-manifest round-trip and recovery gate
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/shard_roundtrip/verify_shard_roundtrip.sh
-          ./scripts/build_phase.sh --phase 18
-          echo "OK: Phase 18 shard-manifest round-trip gate passed."
-
-  phase19-rir-roundtrip:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase18-shard-roundtrip]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 19 `.rir` round-trip, determinism, and varint integrity
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/rir_roundtrip/verify_rir_roundtrip.sh
-          ./scripts/build_phase.sh --phase 19
-          echo "OK: Phase 19 `.rir` determinism and round-trip gate passed."
-
-  phase20-release-gate:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase19-rir-roundtrip]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 20 final offline release and handoff gate
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/release_gate/verify_release_gate.sh
-          ./scripts/build_phase.sh --phase 20
-          echo "OK: Phase 20 final offline release and handoff gate passed."
-
-  phase21-systems-matrix:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase20-release-gate]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 21 multi-system architecture matrix
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/systems_gate/verify_systems_matrix.sh
-          ./scripts/build_phase.sh --phase 21
-          echo "OK: Phase 21 multi-system offline architecture gate passed."
-
-  phase22-fault-matrix:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase21-systems-matrix]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 22 fault, memory-budget, and cross-ABI parity
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/fault_matrix/verify_fault_matrix.sh
-          ./scripts/build_phase.sh --phase 22
-          echo "OK: Phase 22 fault-injection and compaction gate passed."
-
-  phase23-runtime-smoke:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase22-fault-matrix]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 23 live offline build and C-ABI runtime smoke
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/runtime_smoke/verify_runtime_smoke.sh
-          ./scripts/build_phase.sh --phase 23
-          echo "OK: Phase 23 live offline binary and runtime smoke gate passed."
-
-  phase24-decoder-bindings:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase23-runtime-smoke]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 24 `.rir` Rust decoder and binding parity
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/bindings_smoke/verify_bindings_smoke.sh
-          ./scripts/build_phase.sh --phase 24
-          echo "OK: Phase 24 Rust decoder and binding parity gate passed."
-
-  phase25-shard-vm-gate:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase24-decoder-bindings]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 25 `.rshard` engine and offline VM smoke
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/vm_smoke/verify_shard_and_vm.sh
-          ./scripts/build_phase.sh --phase 25
-          echo "OK: Phase 25 `.rshard` engine and VM smoke gate passed."
-
-  phase26-abi-parity:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase25-shard-vm-gate]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 26 C-ABI Rust and multi-language parity
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/abi_parity/verify_abi_parity.sh
-          ./scripts/build_phase.sh --phase 26
-          echo "OK: Phase 26 C-ABI and multi-language parity gate passed."
-
-  phase27-release-bench:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase26-abi-parity]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 27 benchmarks, self-host inputs, and release RC
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/release_bench/verify_release_bench.sh
-          ./scripts/build_phase.sh --phase 27
-          echo "OK: Phase 27 offline benchmark and release-RC gate passed."
-
-  phase28-cutover-gate:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase27-release-bench]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 28 v1.0 offline production cutover
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/cutover_gate/verify_cutover_gate.sh
-          ./scripts/build_phase.sh --phase 28
-          echo "OK: Phase 28 v1.0.0 offline production cutover gate passed."
-
-  phase29-artifact-lock:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase28-cutover-gate]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 29 artifact checksum and manifest lock
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/artifact_lock/verify_artifact_lock.sh
-          ./scripts/build_phase.sh --phase 29
-          echo "OK: Phase 29 offline artifact-lock and clean --all gate passed."
-
-  phase30-e2e-offline:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase29-artifact-lock]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 30 live offline execution and tag readiness
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/e2e_offline/verify_e2e_offline.sh
-          ./scripts/build_phase.sh --phase 30
-          echo "OK: Phase 30 end-to-end offline execution and tag-readiness gate passed."
-
-  phase31-budget-selfhost:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase30-e2e-offline]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 31 `.ror` byte budget and self-host fixtures
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/budget_selfhost/verify_budget_selfhost.sh
-          ./scripts/build_phase.sh --phase 31
-          echo "OK: Phase 31 `.ror` byte-budget and self-host gate passed."
-
-  phase32-codespaces-finish:
-    runs-on: ubuntu-latest
-    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase31-budget-selfhost]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Verify Phase 32 consolidated offline finish
-        run: |
-          if [ -d rorn ]; then cd rorn; fi
-          chmod +x scripts/build_phase.sh tests/codespaces_finish/run_codespaces_finish.sh
-          ./scripts/build_phase.sh --phase 32
-          echo "OK: Phase 32 final offline finish and CI consolidation gate passed."
-

@@ -70,7 +70,7 @@ All per-phase runners are consolidated into **one** unified script: `scripts/bui
 ```bash
 chmod +x scripts/build_phase.sh tests/e2e/run_e2e.sh
 
-# List all supported phases (1..34)
+# List all supported phases (1..35)
 ./scripts/build_phase.sh --list
 
 # Run all phases + offline workspace tests (default)
@@ -114,6 +114,18 @@ Run the offline gate with:
 ```
 
 The consolidated `tests/control_flow/verify_control_flow.sh` checks positive and negative diagnostics, `RORI` output, generated C execution where available, and offline compiler tests. Phase 34 is included in `--all`; it adds no phase-specific workflow or runner.
+
+## Phase 35 — Modules, Visibility & Offline Registry
+
+Phase 35 adds relative `mod` loading, explicit `use module::item` imports, `pub`/`pub(crate)` export checks, import-cycle diagnostics, deterministic linked `.rir` generation, and SHA-256-verified registry packages resolved only from the local registry index and lockfile. The CLI accepts `--lock <path>` and `rorc build <root.ror> --emit-rir <out.rir>`.
+
+Run the offline module and registry gate with:
+
+```bash
+./scripts/build_phase.sh --phase 35
+```
+
+`registry_local/rorn.lock.json` pins package versions, relative source paths, and content hashes. Phase 35 is integrated into the existing unified runner and CI workflow; it does not add a per-phase script or workflow.
 
 ## Phase 10 — Release Candidate `v1.0.0-rc1`
 

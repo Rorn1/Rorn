@@ -1,0 +1,6 @@
+mod math_mod;
+use math_mod::add;
+
+f main(): i64 {
+  r add(19, 23);
+}

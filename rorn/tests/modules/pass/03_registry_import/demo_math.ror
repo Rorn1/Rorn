@@ -1,0 +1,3 @@
+pub f triple(value: i64): i64 {
+  r value * 3;
+}

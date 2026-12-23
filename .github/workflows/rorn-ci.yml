@@ -78,6 +78,11 @@ jobs:
           ROOT="${{ steps.root.outputs.dir }}"
           bash "$ROOT/scripts/build_phase.sh" --phase 34
 
+      - name: Verify Phase 35 modules, visibility, and offline registry
+        run: |
+          ROOT="${{ steps.root.outputs.dir }}"
+          bash "$ROOT/scripts/build_phase.sh" --phase 35
+
       - name: Offline Rust check (skip gracefully if toolchain/cache unavailable)
         run: |
           ROOT="${{ steps.root.outputs.dir }}"

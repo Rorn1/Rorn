@@ -10,6 +10,7 @@ This directory provides a local-only, air-gapped module index for the self-conta
 4. **Offline dependency closure:** All core modules depend solely on Rust `std`/`core` or sibling local workspace crates. Third-party crate dependencies remain `0`.
 5. **Explicit stability labels:** Modules carry an explicit stability tier (`"ga"`, `"experimental"`, or `"internal"`). Only `"ga"` modules are cleared for stable `v1.0.0` API guarantees.
 6. **Checksum discipline:** When publishing release tarballs into `dist/`, verify integrity using SHA-256 checksums (`release/package_release.sh` + `sha256sum -c`).
+7. **Locked module resolution:** `rorn.lock.json` pins exact package versions, relative source paths, and SHA-256 hashes. `rorc` requires a matching entry in `index.json` and verifies the source digest before loading; it never fetches packages from the network.
 
 ## Validation
 
@@ -17,12 +18,13 @@ Run offline JSON validation from inside `rorn/`:
 
 ```bash
 python3 -m json.tool registry_local/index.json >/dev/null
+python3 -m json.tool registry_local/rorn.lock.json >/dev/null
 ```
 
-Or run the full Phase 11 GA verifier:
+Run the offline module/lock gate:
 
 ```bash
-bash release/ga/verify_ga.sh
+./scripts/build_phase.sh --phase 35
 ```
 
 See [`../release/ga/NOTES.md`](../release/ga/NOTES.md) for the `v1.0.0` GA overview and [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) for crate boundaries.

@@ -1,0 +1,6 @@
+mod secret_mod;
+use secret_mod::answer;
+
+f main(): i64 {
+  r answer();
+}

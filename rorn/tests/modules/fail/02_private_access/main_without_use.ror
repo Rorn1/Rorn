@@ -1,0 +1,5 @@
+mod priv_mod;
+
+f main(): i64 {
+  r secret();
+}

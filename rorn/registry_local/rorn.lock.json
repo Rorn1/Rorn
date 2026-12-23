@@ -1,0 +1,13 @@
+{
+  "lock_version": 1,
+  "registry": "rorn-local",
+  "network_fetch_allowed": false,
+  "packages": [
+    {
+      "name": "demo_math",
+      "version": "1.0.0",
+      "path": "tests/modules/pass/03_registry_import/demo_math.ror",
+      "sha256": "2f1f81d9ae73573270efe3bbe53b13df996d67fde08d8604d7b89400d5980082"
+    }
+  ]
+}

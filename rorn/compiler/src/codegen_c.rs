@@ -96,6 +96,46 @@ pub fn emit_c(program: &Program) -> String {
         }
     }
 
+    for stmt in &function_decls {
+        let Stmt::FnDecl {
+            name,
+            generics,
+            params,
+            return_type,
+            ..
+        } = stmt
+        else {
+            continue;
+        };
+        if !generics.is_empty() {
+            continue;
+        }
+        let ret_c = if name == "main" {
+            "int".to_string()
+        } else {
+            return_type
+                .as_deref()
+                .map(|ty| c_type_for(ty, &HashMap::new()))
+                .unwrap_or_else(|| "long long".to_string())
+        };
+        let params_c = if params.is_empty() {
+            "void".to_string()
+        } else {
+            params
+                .iter()
+                .map(|param| {
+                    param
+                        .type_name
+                        .as_deref()
+                        .map(|ty| c_type_for(ty, &HashMap::new()))
+                        .unwrap_or_else(|| "long long".to_string())
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let _ = writeln!(out, "{} {}({});", ret_c, name, params_c);
+    }
+
     for stmt in function_decls {
         let Stmt::FnDecl {
             name,

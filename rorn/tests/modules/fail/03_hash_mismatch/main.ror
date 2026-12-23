@@ -1,0 +1,5 @@
+use registry::demo_math::triple;
+
+f main(): i64 {
+  r triple(14);
+}

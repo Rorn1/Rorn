@@ -1,6 +1,4 @@
-use rorn_compiler::ast::Program;
-use rorn_compiler::parser::Parser;
-use rorn_compiler::{codegen_c, ir, lexer};
+use rorn_compiler::{codegen_c, linker_rir, modules, typecheck};
 use std::env;
 use std::fs;
 use std::path::Path;
@@ -8,31 +6,40 @@ use std::process;
 
 fn print_usage() {
     eprintln!("Usage:");
-    eprintln!("  rorc check <file.ror>");
-    eprintln!("  rorc build <file.ror> -o <out.rir> [--strip]");
-    eprintln!("  rorc emit-c <file.ror> -o <out.c>");
+    eprintln!("  rorc check <file.ror> [--lock <path>]");
+    eprintln!("  rorc build <file.ror> [--emit-rir <out.rir>] [--strip] [--lock <path>]");
+    eprintln!("  rorc emit-c <file.ror> -o <out.c> [--lock <path>]");
 }
 
 fn parse_build_args(
     args: &[String],
     default_out: &str,
     allow_strip: bool,
-) -> Result<(String, String, bool), String> {
+    allow_emit_rir: bool,
+) -> Result<(String, String, bool, Option<String>), String> {
     let mut input: Option<String> = None;
     let mut output: Option<String> = None;
+    let mut lock: Option<String> = None;
     let mut strip = false;
     let mut i = 0;
 
     while i < args.len() {
         match args[i].as_str() {
-            "-o" => {
+            "-o" | "--emit-rir" if args[i] == "-o" || allow_emit_rir => {
                 i += 1;
                 if i >= args.len() {
-                    return Err("missing output path after '-o'".to_string());
+                    return Err(format!("missing output path after '{}'", args[i - 1]));
                 }
                 output = Some(args[i].clone());
             }
             "--strip" if allow_strip => strip = true,
+            "--lock" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("missing lockfile path after '--lock'".to_string());
+                }
+                lock = Some(args[i].clone());
+            }
             arg if input.is_none() => input = Some(arg.to_string()),
             other => return Err(format!("unexpected argument '{}'", other)),
         }
@@ -41,7 +48,7 @@ fn parse_build_args(
 
     let input_path = input.ok_or_else(|| "missing input .ror file path".to_string())?;
     let output_path = output.unwrap_or_else(|| default_out.to_string());
-    Ok((input_path, output_path, strip))
+    Ok((input_path, output_path, strip, lock))
 }
 
 fn write_output(path_str: &str, bytes: &[u8]) -> Result<(), String> {
@@ -55,21 +62,19 @@ fn write_output(path_str: &str, bytes: &[u8]) -> Result<(), String> {
     fs::write(path, bytes).map_err(|e| format!("failed to write '{}': {}", path_str, e))
 }
 
-fn load_and_parse(path: &str) -> Result<(String, Program), String> {
+fn load_and_parse(path: &str, lock: Option<&Path>) -> Result<(String, modules::Project), String> {
     let source =
         fs::read_to_string(path).map_err(|e| format!("failed to read '{}': {}", path, e))?;
-    let tokens = lexer::tokenize(&source).map_err(|e| e.to_string())?;
-    let program = Parser::new(tokens)
-        .parse_program()
-        .map_err(|e| e.to_string())?;
-    rorn_compiler::typecheck::check_program(&program).map_err(|diagnostics| {
+    let project = modules::load_project(path, lock).map_err(|error| error.to_string())?;
+    linker_rir::validate_modules(&project.modules).map_err(|error| error.to_string())?;
+    typecheck::check_program(&project.program).map_err(|diagnostics| {
         diagnostics
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join("\n")
     })?;
-    Ok((source, program))
+    Ok((source, project))
 }
 
 fn run() -> Result<(), String> {
@@ -85,19 +90,18 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         "check" => {
-            if args.len() != 3 {
-                print_usage();
-                return Err("expected exactly one input file for 'check'".to_string());
-            }
-            let path = &args[2];
-            let (source, _program) = load_and_parse(path)?;
-            println!("OK: {} ({} bytes)", path, source.len());
+            let (input, lock) = parse_check_args(&args[2..])?;
+            let (source, _project) = load_and_parse(&input, lock.as_deref().map(Path::new))?;
+            println!("OK: {} ({} bytes)", input, source.len());
             Ok(())
         }
         "build" => {
-            let (input_path, output_path, strip) = parse_build_args(&args[2..], "out.rir", true)?;
-            let (source, program) = load_and_parse(&input_path)?;
-            let rir_bytes = ir::compile_to_rir(&program, strip);
+            let (input_path, output_path, strip, lock) =
+                parse_build_args(&args[2..], "out.rir", true, true)?;
+            let (source, project) =
+                load_and_parse(&input_path, lock.as_deref().map(Path::new))?;
+            let rir_bytes = linker_rir::link_modules(&project.modules, strip)
+                .map_err(|error| error.to_string())?;
             write_output(&output_path, &rir_bytes)?;
 
             let src_len = source.len();
@@ -110,15 +114,17 @@ fn run() -> Result<(), String> {
             };
 
             println!(
-                "Built {} -> {} (.ror: {} bytes, .rir: {} bytes, saved: {:.1}%, stripped: {})",
+                "Built and linked {} -> {} (.ror: {} bytes, .rir: {} bytes, saved: {:.1}%, stripped: {})",
                 input_path, output_path, src_len, rir_len, pct, strip
             );
             Ok(())
         }
         "emit-c" => {
-            let (input_path, output_path, _) = parse_build_args(&args[2..], "out.c", false)?;
-            let (source, program) = load_and_parse(&input_path)?;
-            let c_code = codegen_c::emit_c(&program);
+            let (input_path, output_path, _, lock) =
+                parse_build_args(&args[2..], "out.c", false, false)?;
+            let (source, project) =
+                load_and_parse(&input_path, lock.as_deref().map(Path::new))?;
+            let c_code = codegen_c::emit_c(&project.program);
             write_output(&output_path, c_code.as_bytes())?;
             println!(
                 "Emitted {} -> {} (.ror: {} bytes, out.c: {} bytes)",
@@ -134,6 +140,31 @@ fn run() -> Result<(), String> {
             Err(format!("unknown command '{}'", other))
         }
     }
+}
+
+fn parse_check_args(args: &[String]) -> Result<(String, Option<String>), String> {
+    let mut input = None;
+    let mut lock = None;
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--lock" => {
+                index += 1;
+                lock = Some(
+                    args.get(index)
+                        .ok_or_else(|| "missing lockfile path after '--lock'".to_string())?
+                        .clone(),
+                );
+            }
+            arg if input.is_none() => input = Some(arg.to_string()),
+            other => return Err(format!("unexpected argument '{}'", other)),
+        }
+        index += 1;
+    }
+    Ok((
+        input.ok_or_else(|| "missing input .ror file path".to_string())?,
+        lock,
+    ))
 }
 
 fn main() {

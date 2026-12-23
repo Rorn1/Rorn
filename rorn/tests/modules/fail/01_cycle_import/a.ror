@@ -1,0 +1,5 @@
+mod b;
+
+f main(): i64 {
+  r value();
+}

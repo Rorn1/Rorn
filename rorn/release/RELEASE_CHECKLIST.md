@@ -264,3 +264,11 @@ Verify against `runtime/targets/android/abis.md` and `tooling/packager/manifest_
 - [ ] Verify enum, tuple, struct, OR, guarded and range patterns; range iteration; `if let`; loops; labels; `break`; and `continue` in the compiler/RIR/C smoke checks.
 - [ ] Run `cargo test --offline -p rorn_compiler` and confirm no third-party dependencies, runtime downloads, `.env`, or generated phase-specific workflow/runner files were added.
 - [ ] Confirm Phase 34 follows Phase 33 in unified `scripts/build_phase.sh --all` and the existing consolidated CI workflow.
+
+## 33. Phase 35: Modules, Visibility & Offline Registry
+
+- [ ] Run `./scripts/build_phase.sh --phase 35`; verify relative module trees resolve and direct/transitive cycles produce full-path diagnostics.
+- [ ] Confirm `pub` and `pub(crate)` exports can be imported, private items are rejected, and linked `.rir` bytes are reproducible across repeated offline builds.
+- [ ] Verify `registry_local/rorn.lock.json` exactly matches `registry_local/index.json`; tampered SHA-256 entries must fail before loading package code, with no network fallback.
+- [ ] Run `cargo test --offline -p rorn_compiler`; check the `RORI` header and generated-C smoke results.
+- [ ] Confirm Phase 35 follows Phase 34 in the consolidated `scripts/build_phase.sh` and `rorn-ci.yml`; no phase-specific workflow/runner, `.env`, or generated tracked `target/` artifacts.

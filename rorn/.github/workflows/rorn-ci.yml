@@ -198,6 +198,14 @@ jobs:
             "compiler/src/closures.rs"
             "compiler/tests/control_flow_tests.rs"
             "tests/control_flow/verify_control_flow.sh"
+            # Phase 35: Modules, visibility & offline registry
+            "compiler/src/modules.rs"
+            "compiler/src/linker_rir.rs"
+            "registry_local/rorn.lock.json"
+            "tests/modules/verify_modules.sh"
+            "tests/modules/pass/01_mod_tree/main.ror"
+            "tests/modules/pass/02_visibility/main.ror"
+            "tests/modules/pass/03_registry_import/main.ror"
             "tests/control_flow/pass/01_match_enums.ror"
             "tests/control_flow/pass/02_closures_captures.ror"
             "tests/control_flow/pass/03_iter_loops.ror"
@@ -744,4 +752,19 @@ jobs:
           chmod +x scripts/build_phase.sh tests/control_flow/verify_control_flow.sh
           ./scripts/build_phase.sh --phase 34
           echo "OK: Phase 34 control-flow verification passed."
+
+  phase35-modules:
+    runs-on: ubuntu-latest
+    needs: [structure-and-specs, abi-and-contracts, offline-rust-tests, phase34-control-flow]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Phase 35 modules, visibility, and offline registry
+        run: |
+          if [ -d rorn ]; then cd rorn; fi
+          chmod +x scripts/build_phase.sh tests/modules/verify_modules.sh
+          ./scripts/build_phase.sh --phase 35
+          echo "OK: Phase 35 module/linker verification passed."
 

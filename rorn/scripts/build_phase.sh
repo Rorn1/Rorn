@@ -15,8 +15,8 @@ usage() {
 Usage: ./scripts/build_phase.sh [OPTIONS]
 
 Options:
-  --all             Verify Phases 1 through 34 (default)
-  --phase <1-34>    Verify a single phase (1..34)
+  --all             Verify Phases 1 through 35 (default)
+  --phase <1-35>    Verify a single phase (1..35)
   --check-only      Run file, syntax, schema, and ABI checks without executing Cargo builds/tests
   --offline-cargo   Force offline workspace Cargo test run (when cargo is available)
   --list            Print supported phases and exit
@@ -60,6 +60,7 @@ list_phases() {
 32  Final Offline CI/Script Lock, Live Rust Tests & v1.0.0 Readiness
 33  Type System, Generics, Traits & Built-in Option/Result
 34  Control Flow, Closures, Pattern Matching & Iteration
+35  Modules, Visibility & Offline Registry
 EOF
 }
 
@@ -77,12 +78,12 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       case "$1" in
-        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34)
+        [1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35)
           MODE="single"
           SELECTED_PHASE="$1"
           ;;
         *)
-          echo "ERROR: invalid phase '$1' (expected 1..34)" >&2
+          echo "ERROR: invalid phase '$1' (expected 1..35)" >&2
           exit 1
           ;;
       esac
@@ -742,6 +743,25 @@ run_phase_34() {
   bash tests/control_flow/verify_control_flow.sh
 }
 
+run_phase_35() {
+  echo "==> Phase 35: Modules, Visibility & Offline Registry"
+  require_files "phase35" \
+    "compiler/src/modules.rs" \
+    "compiler/src/linker_rir.rs" \
+    "registry_local/index.json" \
+    "registry_local/rorn.lock.json" \
+    "tests/modules/verify_modules.sh" \
+    "tests/modules/pass/01_mod_tree/main.ror" \
+    "tests/modules/pass/02_visibility/main.ror" \
+    "tests/modules/pass/03_registry_import/main.ror" \
+    "tests/modules/fail/01_cycle_import/a.ror" \
+    "tests/modules/fail/02_private_access/main.ror" \
+    "tests/modules/fail/03_hash_mismatch/main.ror"
+
+  bash -n tests/modules/verify_modules.sh
+  bash tests/modules/verify_modules.sh
+}
+
 run_phase() {
   case "$1" in
     1) check_phase_1 ;;
@@ -778,6 +798,7 @@ run_phase() {
     32) run_phase_32 ;;
     33) run_phase_33 ;;
     34) run_phase_34 ;;
+    35) run_phase_35 ;;
   esac
 }
 
@@ -802,7 +823,7 @@ run_offline_cargo_suite() {
 if [[ "${MODE}" == "single" ]]; then
   run_phase "${SELECTED_PHASE}"
 else
-  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34; do
+  for p in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35; do
     run_phase "${p}"
   done
 fi

@@ -39,7 +39,7 @@ impl fmt::Display for IrError {
         match self {
             IrError::InvalidMagic => write!(f, "invalid .rir magic bytes (expected 'RORI')"),
             IrError::UnsupportedVersion(v) => write!(f, "unsupported .rir version: {}", v),
-            IrError::UnsupportedFlags(f) => write!(f, "unsupported .rir flags: {}", f),
+            IrError::UnsupportedFlags(flags) => write!(f, "unsupported .rir flags: {}", flags),
             IrError::UnexpectedEof(ctx) => write!(f, "unexpected end of .rir stream: {}", ctx),
             IrError::VarintOverflow => write!(f, "varint overflows 64-bit unsigned integer"),
             IrError::InvalidUtf8 => write!(f, "symbol table entry contains invalid UTF-8"),
